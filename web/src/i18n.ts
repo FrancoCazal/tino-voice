@@ -1,5 +1,4 @@
 const es = {
-  title: "Tino",
   connecting: "Conectando…",
   ready: "Escuchando",
   muted: "Micrófono apagado",
@@ -9,14 +8,13 @@ const es = {
   mute: "Apagar el micrófono",
   unmute: "Prender el micrófono",
   end: "Cortar",
-  emptyTitle: "Preguntale algo a tus notas.",
-  emptyBody:
-    "Tocá el micrófono y hablá. Tino busca en tu bóveda y te responde. Si algo va a cambiar la bóveda, te pregunta antes.",
+  emptyTitle: "Preguntá en voz alta.",
+  emptyBody: (name: string) =>
+    `Tocá el micrófono y hablá. ${name} busca en tus documentos y te responde. Si algo va a cambiar, te pregunta antes.`,
   you: "Vos",
-  assistant: "Tino",
   typePlaceholder: "O escribí acá",
   send: "Enviar",
-  activity: "En la bóveda",
+  activity: "Lo que hizo",
   noActivity: "Todavía nada.",
   confirmTitle: "Esperando tu respuesta",
   approve: "Hacerlo",
@@ -50,11 +48,18 @@ const es = {
     vault_groom: "Reorganizar la bóveda",
     vault_ingest: "Crear las notas pendientes",
     vault_replace_raw: "Reemplazar una fuente",
+    search_documents: "Buscar en los documentos",
+    ask_documents: "Preguntarle a los documentos",
+    extract_fields: "Extraer datos de un documento",
+    list_collections: "Ver las colecciones",
+    list_documents: "Listar documentos",
+    ingest_document: "Agregar un documento",
+    delete_document: "Borrar un documento",
+    move_document: "Mover un documento",
   } as Record<string, string>,
 };
 
 const en: typeof es = {
-  title: "Tino",
   connecting: "Connecting…",
   ready: "Listening",
   muted: "Microphone off",
@@ -64,14 +69,13 @@ const en: typeof es = {
   mute: "Turn the microphone off",
   unmute: "Turn the microphone on",
   end: "Hang up",
-  emptyTitle: "Ask your notes something.",
-  emptyBody:
-    "Press the microphone and speak. Tino searches your vault and answers. Before anything changes the vault, it asks you.",
+  emptyTitle: "Ask out loud.",
+  emptyBody: (name: string) =>
+    `Press the microphone and speak. ${name} searches your documents and answers. Before anything changes, it asks you.`,
   you: "You",
-  assistant: "Tino",
   typePlaceholder: "Or type here",
   send: "Send",
-  activity: "In the vault",
+  activity: "What it did",
   noActivity: "Nothing yet.",
   confirmTitle: "Waiting for your answer",
   approve: "Do it",
@@ -105,13 +109,28 @@ const en: typeof es = {
     vault_groom: "Reorganize the vault",
     vault_ingest: "Create pending notes",
     vault_replace_raw: "Replace a source",
+    search_documents: "Search the documents",
+    ask_documents: "Ask the documents",
+    extract_fields: "Extract fields from a document",
+    list_collections: "List collections",
+    list_documents: "List documents",
+    ingest_document: "Add a document",
+    delete_document: "Delete a document",
+    move_document: "Move a document",
   },
 };
 
 export const t = (navigator.language ?? "en").toLowerCase().startsWith("es") ? es : en;
 
+let configured: Record<string, string> = {};
+
+/** Labels from the server's configuration, which win over the built-in ones. */
+export function setLabels(labels: Record<string, string>): void {
+  configured = labels;
+}
+
 /** "tino__save_info" → "Save a source"; an unknown tool keeps its name. */
 export function toolLabel(name: string): string {
   const bare = name.includes("__") ? name.slice(name.indexOf("__") + 2) : name;
-  return t.tools[bare] ?? bare.replace(/_/g, " ");
+  return configured[name] ?? configured[bare] ?? t.tools[bare] ?? bare.replace(/_/g, " ");
 }

@@ -1,0 +1,10 @@
+{
+  "name": "WhisperDocs",
+  "model": "gemini-3.8-live",
+  "voiceConfirm": true,
+  "instructions": "The knowledge base is a team's documentation, in collections. Prefer docs__search_documents and answer from the passages yourself, naming the document; use docs__ask_documents only when the user asks for WhisperDocs' own answer, since each call pays for a model. To keep something the user dictates, add it with docs__ingest_document as a .md file, after docs__list_collections gives the collection's id.",
+  "mcp": {
+    "command": "writegate-mcp",
+    "args": ["--config", "writegate.config.json"]
+  }
+}

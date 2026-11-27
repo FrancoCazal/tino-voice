@@ -5,3 +5,4 @@ dist
 # Your own configuration, with your paths
 /tino-voice.config.json
 /writegate.config.json
+/local/

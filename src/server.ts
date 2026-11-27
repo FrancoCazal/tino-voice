@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { type WebSocket, WebSocketServer } from "ws";
 import { type Config, loadConfig } from "./config.js";
 import { connectGemini } from "./gemini.js";
-import type { ClientEvent, ServerEvent } from "./protocol.js";
+import type { ClientEvent, PageConfig, ServerEvent } from "./protocol.js";
 import { type LiveLike, type LiveMessage, VoiceSession } from "./session.js";
 import { spawnToolHost, type ToolHost } from "./tools.js";
 
@@ -33,7 +33,8 @@ export type ConnectLive = (handlers: {
 }) => Promise<LiveLike>;
 
 export interface StartOptions {
-  config: Pick<Config, "host" | "port" | "voiceConfirm" | "maxResultChars">;
+  config: Pick<Config, "host" | "port" | "voiceConfirm" | "maxResultChars"> &
+    Partial<Pick<Config, "name" | "labels">>;
   tools: ToolHost;
   connectLive: ConnectLive;
   /** The built page. */
@@ -63,9 +64,20 @@ export async function startServer(options: StartOptions): Promise<Running> {
   const { config, tools, connectLive, webRoot } = options;
   const log = options.log ?? ((message: string) => process.stderr.write(`[tino-voice] ${message}\n`));
 
+  const page: PageConfig = {
+    name: config.name ?? "Tino",
+    labels: config.labels ?? {},
+    voiceConfirm: config.voiceConfirm,
+  };
+
   const server = createServer((request, response) => {
     if (request.method !== "GET") {
       response.writeHead(405).end();
+      return;
+    }
+    if ((request.url ?? "").split("?")[0] === "/config.json") {
+      response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+      response.end(JSON.stringify(page));
       return;
     }
     const file = serveFile(webRoot, request.url ?? "/");
@@ -206,6 +218,7 @@ async function main() {
       connectGemini({
         apiKey,
         model: config.model,
+        name: config.name,
         tools: tools.tools,
         nonBlockingTools: config.nonBlockingTools,
         ...(config.voice ? { voice: config.voice } : {}),

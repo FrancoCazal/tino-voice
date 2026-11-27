@@ -6,22 +6,29 @@ import type { ServerEvent } from "../src/protocol.js";
 import { type LiveLike, type LiveMessage, VoiceSession } from "../src/session.js";
 import { connectToolHost, type ToolHost } from "../src/tools.js";
 
-/** A notes server, as TINO is: reads, and a write that takes a while. */
-export async function notesServer() {
+/** A notes server: TINO's names, or WhisperDocs' with `docs`. */
+export async function notesServer(kind: "tino" | "docs" = "tino") {
   const notes: string[] = [];
+  const search = kind === "tino" ? "search" : "search_documents";
+  const save = kind === "tino" ? "save_info" : "ingest_document";
   const server = new McpServer({ name: "notes", version: "1" });
   server.registerTool(
-    "search",
+    search,
     { description: "Search notes", inputSchema: z.object({ query: z.string() }) },
     async ({ query }) => ({
       content: [{ type: "text", text: JSON.stringify(notes.filter((note) => note.includes(query))) }],
     }),
   );
   server.registerTool(
-    "save_info",
+    save,
     {
       description: "Save a source",
-      inputSchema: z.object({ content: z.string(), title: z.string().optional() }),
+      inputSchema: z.object({
+        content: z.string(),
+        title: z.string().optional(),
+        filename: z.string().optional(),
+        collection_id: z.number().optional(),
+      }),
     },
     async ({ content }) => {
       if (content.length > 200) return { content: [{ type: "text", text: "too long" }], isError: true };
@@ -33,22 +40,23 @@ export async function notesServer() {
   await server.connect(serverSide);
   const client = new Client({ name: "writegate", version: "1" });
   await client.connect(clientSide);
-  return { notes, client };
+  return { notes, client, search, save };
 }
 
 /** writegate's proxy in front of the notes server, and tino-voice's tool host
  *  in front of the proxy: what runs in production, without the processes. */
-export async function toolsBehindWritegate(options: { answerTimeoutMs?: number } = {}) {
-  const up = await notesServer();
+export async function toolsBehindWritegate(options: { answerTimeoutMs?: number; kind?: "tino" | "docs" } = {}) {
+  const kind = options.kind ?? "tino";
+  const up = await notesServer(kind);
   const proxy = await createMcpProxy({
     actor: "franco",
     upstreams: [
       {
-        name: "tino",
+        name: kind,
         client: up.client,
         tools: {
-          search: "read",
-          save_info: {
+          [up.search]: "read",
+          [up.save]: {
             kind: "write",
             validate: (args: Record<string, unknown>) =>
               String(args.content ?? "").trim() === ""
@@ -134,3 +142,43 @@ export const callTool = (id: string, name: string, args: Record<string, unknown>
 export const speak = (text: string): LiveMessage => ({
   serverContent: { outputTranscription: { text } },
 });
+
+/** A server that asks its own questions, as WhisperDocs does: a `confirm`
+ *  field instead of writegate's `approve`, straight to tino-voice. */
+export async function selfConfirmingServer() {
+  const documents = new Map([[3, "Manual"]]);
+  const server = new McpServer({ name: "docs", version: "1" });
+  server.registerTool(
+    "delete_document",
+    { description: "Delete a document, after the user confirms it", inputSchema: z.object({ document_id: z.number() }) },
+    async ({ document_id }, ctx) => {
+      const answer = await ctx.mcpReq.elicitInput({
+        mode: "form",
+        message: `Delete "${documents.get(document_id)}" (document ${document_id}) from the collection "Support"? It cannot be undone.`,
+        requestedSchema: {
+          type: "object",
+          properties: { confirm: { type: "boolean", title: "Go ahead" } },
+          required: ["confirm"],
+        },
+      });
+      const confirmed = answer.action === "accept" && answer.content?.confirm === true;
+      if (confirmed) documents.delete(document_id);
+      return { content: [{ type: "text", text: confirmed ? "deleted" : `Nothing was deleted: ${answer.action}` }] };
+    },
+  );
+  server.registerTool("survey", { description: "Asks for two things", inputSchema: z.object({}) }, async (_args, ctx) => {
+    const answer = await ctx.mcpReq.elicitInput({
+      mode: "form",
+      message: "Your name and age?",
+      requestedSchema: {
+        type: "object",
+        properties: { name: { type: "string" }, age: { type: "number" } },
+      },
+    });
+    return { content: [{ type: "text", text: answer.action }] };
+  });
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverSide);
+  const tools = await connectToolHost(clientSide);
+  return { documents, tools };
+}

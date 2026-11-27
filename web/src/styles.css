@@ -11,6 +11,8 @@
   --card: #ffffff;
   --ok: #2f6b4f;
   --line: 1.75rem;
+  /* The speaker column, as wide as the assistant's name needs. */
+  --who: 4.5rem;
   --sans: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
   --typed: "Courier Prime", "Courier New", ui-monospace, monospace;
   color-scheme: light;
@@ -42,7 +44,7 @@ input {
 }
 
 .shell {
-  min-height: 100dvh;
+  height: 100dvh;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 19rem;
   grid-template-rows: auto minmax(0, 1fr) auto;
@@ -173,7 +175,7 @@ input {
 
 .line {
   display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr);
+  grid-template-columns: var(--who) minmax(0, 1fr);
   column-gap: 1rem;
 }
 
@@ -201,7 +203,7 @@ input {
 .problem {
   margin-top: 0;
   margin-bottom: var(--line);
-  padding-left: 5.5rem;
+  padding-left: calc(var(--who) + 1rem);
 }
 
 .outcome-good {
@@ -221,7 +223,7 @@ input {
 
 .card {
   margin-bottom: var(--line);
-  margin-left: 5.5rem;
+  margin-left: calc(var(--who) + 1rem);
   max-width: 38rem;
   padding: 0 1.25rem calc(var(--line) / 2);
   transform: rotate(-0.4deg);
@@ -256,12 +258,13 @@ input {
 .card-args {
   margin: 0;
   font-family: var(--typed);
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 1rem;
 }
 
 .card-args div {
-  display: grid;
-  grid-template-columns: 7rem minmax(0, 1fr);
-  column-gap: 0.75rem;
+  display: contents;
 }
 
 .card-args dt {
@@ -514,7 +517,7 @@ button:disabled {
     padding-left: 1rem;
     padding-right: 1rem;
   }
-  .card .card-args div {
+  .card-args {
     grid-template-columns: minmax(0, 1fr);
   }
   .controls {

@@ -1,18 +1,22 @@
 # tino-voice
 
-Talk to your notes. tino-voice is a real-time voice interface for
-[TINO](https://github.com/FrancoCazal/SecondBrain), my second brain: you speak, Gemini Live
-answers out loud, and it reads your knowledge base through MCP tools. When it wants to change
-the knowledge base, it asks first, and the write runs only after you say yes, or click.
+Talk to your documents. tino-voice is a real-time voice interface for knowledge bases that
+speak MCP: you speak, Gemini Live answers out loud, and it reads the knowledge base through its
+MCP tools. When it wants to change something, it asks first, and the write runs only after you
+say yes, or click.
 
-![A save waiting for an answer](docs/confirm.png)
+It was built for [TINO](https://github.com/FrancoCazal/SecondBrain), my second brain, and runs
+[WhisperDocs](https://github.com/FrancoCazal/WhisperDocs), my RAG engine, with a different
+configuration and no code of its own.
 
-TypeScript, Node 22 or later, React on the page. It works with any MCP server: TINO is the one
-it was built for.
+![TINO: a save waiting for an answer](docs/confirm.png)
 
-> **Status: 0.1.** Everything but the model is tested: the page, the audio, the server, the MCP
-> side and the approvals, with a stand-in for Gemini. A conversation with the real Gemini Live
-> needs your API key: see [What is not tested](#what-is-not-tested).
+TypeScript, Node 22 or later, React on the page.
+
+> **Status: 0.2.** Everything but the model is tested: the page, the audio, the server, the MCP
+> side and the approvals, with a stand-in for Gemini, and the connection to the real TINO and
+> WhisperDocs servers. A conversation with the real Gemini Live needs your API key: see
+> [What is not tested](#what-is-not-tested).
 
 ## How it works
 
@@ -31,7 +35,7 @@ browser ──WebSocket──▶ tino-voice (Node) ──Live API──▶ Gemin
   A function call becomes an MCP tool call, and a read's result goes back as the function's
   response.
 - **Writes.** The MCP server is [writegate](https://github.com/FrancoCazal/writegate) in front of
-  TINO. A write becomes a proposal, and writegate asks for approval through MCP elicitation.
+  TINO or WhisperDocs. A write becomes a proposal, and writegate asks for approval through MCP elicitation.
   tino-voice answers Gemini at once that the write is waiting, shows the card above, and keeps
   the MCP request open until you answer. When you say yes, writegate runs the write once, with
   the arguments on the card, and its result reaches Gemini as a message from the app.
@@ -46,6 +50,10 @@ The model cannot approve anything. It has no function for it, and a yes counts o
 - it is a short, plain yes. "Sí", "dale", "confirmo" or "ok" approve; anything with a "no",
   "esperá" or "no sé" in it does not. Unclear speech leaves the write waiting;
 - **exactly one** write is waiting. With two, only the buttons answer.
+
+A server that asks its own questions gets the same treatment: tino-voice fills the one yes-or-no
+field of its form, whatever it is called (writegate's `approve`, WhisperDocs' `confirm`). A form
+that asks for anything else is declined without being shown.
 
 A write nobody answers in 55 seconds is declined. So is one the model cancels, or one still
 waiting when the page closes. With `"voiceConfirm": false`, only the buttons approve.
@@ -65,8 +73,8 @@ npm ci
 npm run build
 ```
 
-Copy the two files from [`examples/`](examples) next to `package.json` and set your path in
-`writegate.config.json`:
+Copy the two files of [`examples/tino`](examples/tino) next to `package.json` and set the path
+to TINO in `writegate.config.json`:
 
 ```json
 "args": ["run", "--directory", "C:/path/to/SecondBrain", "tino"]
@@ -78,9 +86,31 @@ Put the key in a `.env` file:
 GEMINI_API_KEY=...
 ```
 
-Then `npm start` and open http://127.0.0.1:4320. Chrome or Edge; allow the microphone. Use
+Then `npm start` and open http://127.0.0.1:4320. `npm start -- --config path/to/tino-voice.config.json`
+uses another configuration. Chrome or Edge; allow the microphone. Use
 headphones if you can: echo cancellation is on, but a speaker playing the model's question back
 into the microphone is worth avoiding.
+
+## With WhisperDocs
+
+![WhisperDocs: a note waiting to be added](docs/whisperdocs.png)
+
+[`examples/whisperdocs`](examples/whisperdocs) points tino-voice at WhisperDocs' MCP server,
+inside its Docker stack. Start the stack (`docker compose up` in WhisperDocs), copy the two files
+next to `package.json`, and set the path to its `docker-compose.yml`:
+
+```json
+"args": ["compose", "-f", "C:/path/to/WhisperDocs/docker-compose.yml", "exec", "-T", "api", "python", "-m", "app.mcp"]
+```
+
+By voice you can search the documents, get WhisperDocs' own cited answer, list collections and
+documents, and add a note as a document, which waits for your yes. Deleting and moving
+documents are hidden: they cannot be undone, and they stay on WhisperDocs' Documents page.
+Extracting fields takes a JSON Schema, which is not something you say out loud, so it is hidden
+too.
+
+writegate takes several servers at once, so one `writegate.config.json` with both `tino` and
+`docs` lets one conversation reach your notes and your team's documents.
 
 ## Configuration
 
@@ -89,6 +119,8 @@ into the microphone is worth avoiding.
 | Key | Default | Meaning |
 |---|---|---|
 | `mcp` | | The MCP server to start: `command`, `args`, `env`, `cwd`. `"writegate-mcp"` runs the writegate that comes with tino-voice. `${NAME}` in `args` and `env` takes the value from the environment. |
+| `name` | `Tino` | What the assistant is called, on the page and to the model. |
+| `labels` | | What the page calls each tool, `{ "search_documents": "Search the docs" }`. TINO's and WhisperDocs' tools have labels already. |
 | `model` | `gemini-3.8-live` | A Gemini model that speaks the Live API. |
 | `voice` | the model's | A prebuilt voice name, such as `Puck`. |
 | `instructions` | | Added to the built-in instructions: who you are, how to speak. |
@@ -105,15 +137,22 @@ rest of its options.
 ## Tests
 
 ```bash
-npm test          # parsers, the session, the server
+npm test          # parsers, the session, the server, the examples
 npm run smoke     # the page in Chromium, with a fake microphone (needs Playwright)
+SMOKE_AS=whisperdocs LOCALE=en-US npm run smoke
 ```
 
 The session and server tests run writegate's real proxy in memory, in front of a small notes
 server, with a recording stand-in for Gemini. They cover reads, a spoken yes and no, a yes said
 before the question, the model's own words and typed text not counting as an answer, two writes
 waiting, a refusal before anyone is asked, cancellation, timeouts, audio both ways, the origin
-check, and a newer page taking over.
+check, and a newer page taking over. Another set runs a server that asks its own questions with a
+`confirm` field, as WhisperDocs does.
+
+By hand, against the real servers on a Linux machine: through the bundled writegate, TINO listed
+its 12 tools, answered a read, saved an approved source and refused a declined one;
+WhisperDocs listed the 5 tools the example leaves visible, and their schemas converted for
+Gemini.
 
 The smoke script opens the built page in Chromium with a fake microphone, checks that 16 kHz
 audio reaches the model in 40 ms chunks, plays a reply, and approves a save from the card.

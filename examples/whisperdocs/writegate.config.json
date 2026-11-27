@@ -1,0 +1,22 @@
+{
+  "approvalPage": false,
+  "upstreams": {
+    "docs": {
+      "command": "docker",
+      "args": [
+        "compose", "-f", "C:/path/to/WhisperDocs/docker-compose.yml",
+        "exec", "-T", "api", "python", "-m", "app.mcp"
+      ],
+      "tools": {
+        "search_documents": "read",
+        "ask_documents": "read",
+        "list_collections": "read",
+        "list_documents": "read",
+        "ingest_document": "write",
+        "extract_fields": "hide",
+        "delete_document": "hide",
+        "move_document": "hide"
+      }
+    }
+  }
+}

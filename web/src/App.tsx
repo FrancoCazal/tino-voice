@@ -1,7 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import type { ClientEvent, Confirmation, ServerEvent } from "../../src/protocol.js";
+import type { ClientEvent, Confirmation, PageConfig, ServerEvent } from "../../src/protocol.js";
 import { Player, startMicrophone } from "./audio.js";
-import { t, toolLabel } from "./i18n.js";
+import { setLabels, t, toolLabel } from "./i18n.js";
 
 type Phase = "idle" | "connecting" | "live" | "closed";
 
@@ -31,7 +31,7 @@ export function App() {
   const [asks, setAsks] = useState<Confirmation[]>([]);
   const [outcomes, setOutcomes] = useState<Outcome[]>([]);
   const [problem, setProblem] = useState<string>();
-  const [voiceConfirm] = useState(true);
+  const [config, setConfig] = useState<PageConfig>({ name: "Tino", labels: {}, voiceConfirm: true });
   const [draft, setDraft] = useState("");
 
   const socket = useRef<WebSocket | undefined>(undefined);
@@ -161,6 +161,18 @@ export function App() {
 
   useEffect(() => () => socket.current?.close(), []);
 
+  useEffect(() => {
+    fetch("/config.json")
+      .then((response) => (response.ok ? (response.json() as Promise<PageConfig>) : undefined))
+      .then((loaded) => {
+        if (!loaded) return;
+        setLabels(loaded.labels);
+        setConfig(loaded);
+        document.title = loaded.name;
+      })
+      .catch(() => {});
+  }, []);
+
   const statusText =
     phase === "connecting"
       ? t.connecting
@@ -173,9 +185,9 @@ export function App() {
           : t.idle;
 
   return (
-    <div className="shell">
+    <div className="shell" style={{ "--who": `${Math.max(4.5, config.name.length * 0.62).toFixed(2)}rem` } as React.CSSProperties}>
       <header className="bar">
-        <h1>{t.title}</h1>
+        <h1>{config.name}</h1>
         <p className={`status status-${phase}`} role="status">
           <span className="dot" aria-hidden="true" />
           {statusText}
@@ -192,13 +204,13 @@ export function App() {
         {lines.length === 0 ? (
           <section className="empty">
             <h2>{t.emptyTitle}</h2>
-            <p>{t.emptyBody}</p>
+            <p>{t.emptyBody(config.name)}</p>
           </section>
         ) : (
           <ol className="lines">
             {lines.map((line) => (
               <li key={line.id} className={`line line-${line.who}${line.final ? "" : " line-live"}`}>
-                <span className="who">{line.who === "user" ? t.you : t.assistant}</span>
+                <span className="who">{line.who === "user" ? t.you : config.name}</span>
                 <p>{line.text}</p>
               </li>
             ))}
@@ -206,7 +218,7 @@ export function App() {
         )}
 
         {asks.map((ask) => (
-          <ConfirmCard key={ask.id} ask={ask} onAnswer={answer} voice={voiceConfirm && asks.length === 1} />
+          <ConfirmCard key={ask.id} ask={ask} onAnswer={answer} voice={config.voiceConfirm && asks.length === 1} />
         ))}
         {outcomes.length > 0 && asks.length === 0 ? (
           <p className={`outcome ${outcomes[0]?.good ? "outcome-good" : "outcome-bad"}`}>{outcomes[0]?.text}</p>

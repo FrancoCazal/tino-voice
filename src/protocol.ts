@@ -35,5 +35,12 @@ export type ClientEvent =
   | { type: "text"; text: string }
   | { type: "audio-end" };
 
+/** GET /config.json: what the page needs to know before it connects. */
+export interface PageConfig {
+  name: string;
+  labels: Record<string, string>;
+  voiceConfirm: boolean;
+}
+
 export const INPUT_SAMPLE_RATE = 16_000;
 export const OUTPUT_SAMPLE_RATE = 24_000;

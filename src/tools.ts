@@ -49,6 +49,22 @@ export interface ToolHostOptions {
 }
 
 type Transport = Parameters<Client["connect"]>[0];
+
+/**
+ * Where a yes or a no goes in the server's form: the name of its one boolean
+ * field (writegate asks `approve`, WhisperDocs `confirm`), `null` for a form
+ * with no fields, and `undefined` for a form that asks for anything else.
+ */
+export function yesNoField(schema: unknown): string | null | undefined {
+  if (typeof schema !== "object" || schema === null) return null;
+  const properties = (schema as { properties?: unknown }).properties;
+  if (typeof properties !== "object" || properties === null) return null;
+  const entries = Object.entries(properties as Record<string, { type?: unknown }>);
+  if (entries.length === 0) return null;
+  const [entry] = entries;
+  if (entries.length === 1 && entry && entry[1]?.type === "boolean") return entry[0];
+  return undefined;
+}
 type AnsweredListener = (ask: Ask, approved: boolean, by: "voice" | "click" | "timeout") => void;
 
 function subscribe<T>(list: T[], listener: T): () => void {
@@ -68,12 +84,17 @@ export async function connectToolHost(
   const answeredListeners: AnsweredListener[] = [];
 
   const client = new Client(
-    { name: "tino-voice", version: "0.1.0" },
+    { name: "tino-voice", version: "0.2.0" },
     { capabilities: { elicitation: { form: {} } } },
   );
 
   client.setRequestHandler("elicitation/create", (request) => {
-    const message = "message" in request.params ? String(request.params.message) : "";
+    const params = request.params as { message?: unknown; mode?: unknown; requestedSchema?: unknown };
+    const field = params.mode === "url" ? undefined : yesNoField(params.requestedSchema);
+    // A form that asks for more than a yes or a no is not one a voice or a
+    // button can fill: it is declined, and nothing is shown.
+    if (field === undefined) return Promise.resolve({ action: "decline" as const });
+    const message = typeof params.message === "string" ? params.message : "";
     return new Promise((resolve) => {
       let settled = false;
       const ask: Ask = {
@@ -87,11 +108,8 @@ export async function connectToolHost(
           settled = true;
           clearTimeout(timer);
           for (const listener of [...answeredListeners]) listener(ask, approve, by);
-          resolve(
-            approve
-              ? { action: "accept", content: { approve: true } }
-              : { action: "accept", content: { approve: false } },
-          );
+          if (field === null) resolve({ action: approve ? "accept" : "decline" });
+          else resolve({ action: "accept", content: { [field]: approve } });
           return true;
         },
       };

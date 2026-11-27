@@ -7,6 +7,8 @@ import type { ToolInfo } from "./tools.js";
 
 export interface GeminiOptions {
   apiKey: string;
+  /** What the assistant is called. */
+  name?: string;
   model: string;
   /** A prebuilt voice name, such as "Puck". The model's default otherwise. */
   voice?: string;
@@ -20,12 +22,14 @@ export interface GeminiOptions {
   onClose: (reason: string) => void;
 }
 
-export const INSTRUCTIONS = `You are the voice of the user's second brain: a knowledge base of notes, reached through tools.
+export function instructions(name: string): string {
+  return `You are ${name}, the voice of the user's knowledge base: documents and notes, reached through tools.
 
 - Speak the user's language. Keep answers short: this is a spoken conversation.
-- Answer from the knowledge base. Search or read before answering, and say which note an answer comes from. If the notes do not have it, say so.
+- Answer from the knowledge base. Search or read before answering, and say which document or note an answer comes from. If it does not have the answer, say so.
 - Tools that change the knowledge base wait for the user's approval. When one answers "waiting_for_confirmation", say in one short sentence what will be done and ask whether to go ahead. Then stop: the app takes the user's answer from what they say or click. Do not call the tool again, and do not say it is done until you hear the result.
 - Messages that start with ${NOTICE} come from the app, not from the user. They report what happened to an action the user answered.`;
+}
 
 /** Opens a Live session with the MCP tools as function declarations. */
 export async function connectGemini(options: GeminiOptions): Promise<LiveLike> {
@@ -42,8 +46,8 @@ export async function connectGemini(options: GeminiOptions): Promise<LiveLike> {
     config: {
       responseModalities: [Modality.AUDIO],
       systemInstruction: options.instructions
-        ? `${INSTRUCTIONS}\n\n${options.instructions}`
-        : INSTRUCTIONS,
+        ? `${instructions(options.name ?? "Tino")}\n\n${options.instructions}`
+        : instructions(options.name ?? "Tino"),
       tools: functionDeclarations.length ? [{ functionDeclarations }] : [],
       inputAudioTranscription: {},
       outputAudioTranscription: {},

@@ -62,6 +62,12 @@ describe("the server", () => {
     expect(await (await fetch(`${t.url}/..%2f..%2fpackage.json`)).text()).not.toContain('"name"');
   });
 
+  it("tells the page its name, labels and whether a spoken yes counts", async () => {
+    const t = await start();
+    const response = await fetch(`${t.url}/config.json`);
+    expect(await response.json()).toEqual({ name: "Tino", labels: {}, voiceConfirm: true });
+  });
+
   it("refuses a socket from another site", async () => {
     const t = await start();
     const client = open(t.url, "https://evil.example");

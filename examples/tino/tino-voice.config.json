@@ -1,4 +1,5 @@
 {
+  "name": "Tino",
   "model": "gemini-3.8-live",
   "voiceConfirm": true,
   "mcp": {

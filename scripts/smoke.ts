@@ -2,6 +2,7 @@
 // server, writegate and a notes server. Needs Playwright with Chromium.
 //
 //   npx tsx scripts/smoke.ts [screenshot-dir]
+//   SMOKE_AS=whisperdocs LOCALE=en-US npx tsx scripts/smoke.ts [screenshot-dir]
 
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -12,12 +13,13 @@ import { FakeLive, toolsBehindWritegate } from "../test/helpers.js";
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright") as typeof import("playwright");
 const shots = process.argv[2];
+const docs = process.env.SMOKE_AS === "whisperdocs";
 
-const { tools, notes } = await toolsBehindWritegate();
+const { tools, notes } = await toolsBehindWritegate({ kind: docs ? "docs" : "tino" });
 const live = new FakeLive();
 let model: (message: LiveMessage) => void = () => {};
 const running = await startServer({
-  config: { host: "127.0.0.1", port: 0, voiceConfirm: true, maxResultChars: 2000 },
+  config: { host: "127.0.0.1", port: 0, voiceConfirm: true, maxResultChars: 2000, name: docs ? "WhisperDocs" : "Tino", labels: {} },
   tools,
   webRoot: fileURLToPath(new URL("../dist/web/", import.meta.url)),
   log: () => {},
@@ -50,18 +52,27 @@ if (live.audio.some((chunk) => chunk.length !== 1280)) throw new Error("unexpect
 // The model answers in audio (a 440 Hz tone) and asks to save something.
 const tone = Buffer.alloc(24000 * 2 * 0.3);
 for (let i = 0; i < tone.length / 2; i += 1) tone.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 440 * i) / 24000) * 8000), i * 2);
-model({ serverContent: { inputTranscription: { text: "Guardá esto que aprendí hoy sobre RAG", finished: true } } });
-model({
-  serverContent: {
-    modelTurn: { parts: [{ inlineData: { data: tone.toString("base64"), mimeType: "audio/pcm;rate=24000" } }] },
-    outputTranscription: { text: "Dale. Lo guardo como fuente en tu bóveda." },
-  },
-});
-model({ serverContent: { turnComplete: true } });
-model({
-  toolCall: {
-    functionCalls: [
-      {
+const script = docs
+  ? {
+      said: "Add a note to the support docs: refunds over 500 dollars need a manager's approval.",
+      reply: "Sure. I'll add it to the Support collection as a note.",
+      question: "Should I add “Refunds over $500” to Support?",
+      call: {
+        id: "c1",
+        name: "docs__ingest_document",
+        args: {
+          collection_id: 3,
+          filename: "refunds-over-500.md",
+          title: "Refunds over $500",
+          content: "# Refunds over $500\n\nA refund over 500 dollars needs a manager's approval before it is issued.",
+        },
+      },
+    }
+  : {
+      said: "Guardá esto que aprendí hoy sobre RAG",
+      reply: "Dale. Lo guardo como fuente en tu bóveda.",
+      question: "¿Lo guardo con el título «RAG vs fine-tuning»?",
+      call: {
         id: "c1",
         name: "tino__save_info",
         args: {
@@ -69,11 +80,18 @@ model({
           content: "RAG trae contexto en tiempo de consulta; fine-tuning cambia los pesos. Para datos que cambian seguido, RAG.",
         },
       },
-    ],
+    };
+model({ serverContent: { inputTranscription: { text: script.said, finished: true } } });
+model({
+  serverContent: {
+    modelTurn: { parts: [{ inlineData: { data: tone.toString("base64"), mimeType: "audio/pcm;rate=24000" } }] },
+    outputTranscription: { text: script.reply },
   },
 });
+model({ serverContent: { turnComplete: true } });
+model({ toolCall: { functionCalls: [script.call] } });
 await page.getByRole("region", { name: /esperando|waiting/i }).waitFor();
-model({ serverContent: { outputTranscription: { text: "¿Lo guardo con el título «RAG vs fine-tuning»?" } } });
+model({ serverContent: { outputTranscription: { text: script.question } } });
 model({ serverContent: { turnComplete: true } });
 await page.waitForTimeout(400);
 if (shots) await page.screenshot({ path: `${shots}/confirm.png` });

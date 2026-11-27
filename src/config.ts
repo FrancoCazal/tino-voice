@@ -11,6 +11,11 @@ const server = z.object({
 });
 
 export const configSchema = z.object({
+  /** What the assistant is called, on the page and to the model. */
+  name: z.string().min(1).default("Tino"),
+  /** What the page calls each tool: { "search_documents": "Search the documents" }.
+   *  A tool not listed keeps a built-in label, or its name. */
+  labels: z.record(z.string(), z.string()).default({}),
   /** A Gemini model that speaks the Live API. */
   model: z.string().default("gemini-3.8-live"),
   voice: z.string().optional(),
