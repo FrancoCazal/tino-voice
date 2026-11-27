@@ -1,0 +1,8 @@
+{
+  "model": "gemini-3.8-live",
+  "voiceConfirm": true,
+  "mcp": {
+    "command": "writegate-mcp",
+    "args": ["--config", "writegate.config.json"]
+  }
+}

@@ -1,0 +1,523 @@
+/* Ruled paper and index cards: the conversation is written on lined paper,
+   and a write that waits for you arrives as a library catalog card. */
+
+:root {
+  --paper: #f3f5f8;
+  --ink: #1d2738;
+  --ink-soft: #5b6577;
+  --rule: #c9d6e8;
+  --rule-strong: #9db4d3;
+  --margin: #d2463c;
+  --card: #ffffff;
+  --ok: #2f6b4f;
+  --line: 1.75rem;
+  --sans: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
+  --typed: "Courier Prime", "Courier New", ui-monospace, monospace;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 1.0625rem;
+  line-height: var(--line);
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--rule-strong);
+  outline-offset: 2px;
+}
+
+.shell {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 19rem;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "bar bar"
+    "talk ledger"
+    "controls controls";
+}
+
+/* ── Bar ─────────────────────────────────────────────────────────────── */
+
+.bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 3px solid var(--margin);
+  background: var(--card);
+}
+
+.bar h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.status {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--rule-strong);
+}
+
+.status-live .dot {
+  background: var(--margin);
+}
+
+.status-connecting .dot {
+  background: var(--rule-strong);
+  animation: blink 1s steps(2) infinite;
+}
+
+.bar .quiet {
+  margin-left: auto;
+}
+
+/* ── Conversation, on ruled paper ───────────────────────────────────── */
+
+.talk {
+  grid-area: talk;
+  overflow-y: auto;
+  padding: var(--line) 1.5rem calc(var(--line) * 2);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--line) - 1px),
+    var(--rule) calc(var(--line) - 1px),
+    var(--rule) var(--line)
+  );
+  background-attachment: local;
+}
+
+.column {
+  max-width: 46rem;
+  margin: 0 auto;
+}
+
+/* The empty state is a blank catalog card: the invitation in its header,
+   the explanation on its lines. */
+.empty,
+.card {
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(var(--line) - 1px),
+      var(--rule) calc(var(--line) - 1px),
+      var(--rule) var(--line)
+    )
+    0 calc(var(--line) * 2 + 2px) / 100% calc(100% - var(--line) * 2 - 2px) no-repeat,
+    var(--card);
+  border-radius: 3px;
+  box-shadow:
+    0 1px 0 var(--rule-strong),
+    0 14px 28px -12px rgb(29 39 56 / 0.35);
+}
+
+.empty {
+  margin-top: var(--line);
+  max-width: 36rem;
+  padding: 0 1.5rem var(--line);
+}
+
+.empty h2 {
+  margin: 0;
+  min-height: calc(var(--line) * 2);
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: 0.25rem;
+  border-bottom: 2px solid var(--margin);
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.empty p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.lines {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  column-gap: 1rem;
+}
+
+.line p {
+  margin: 0 0 var(--line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.who {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  text-align: right;
+}
+
+.line-user .who {
+  color: var(--margin);
+}
+
+.line-live p {
+  color: var(--ink-soft);
+}
+
+.outcome,
+.problem {
+  margin-top: 0;
+  margin-bottom: var(--line);
+  padding-left: 5.5rem;
+}
+
+.outcome-good {
+  color: var(--ok);
+}
+
+.outcome-bad,
+.problem {
+  color: var(--margin);
+}
+
+.muted {
+  color: var(--ink-soft);
+}
+
+/* ── The card: a write waiting for you ──────────────────────────────── */
+
+.card {
+  margin-bottom: var(--line);
+  margin-left: 5.5rem;
+  max-width: 38rem;
+  padding: 0 1.25rem calc(var(--line) / 2);
+  transform: rotate(-0.4deg);
+  animation: arrive 260ms ease-out;
+}
+
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  height: calc(var(--line) * 2);
+  align-items: flex-end;
+  padding-bottom: 0.25rem;
+  border-bottom: 2px solid var(--margin);
+  color: var(--margin);
+  font-size: 0.875rem;
+}
+
+.card-digest {
+  font-family: var(--typed);
+  color: var(--ink-soft);
+}
+
+.card h3 {
+  margin: 0;
+  font-family: var(--typed);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: var(--line);
+}
+
+.card-args {
+  margin: 0;
+  font-family: var(--typed);
+}
+
+.card-args div {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  column-gap: 0.75rem;
+}
+
+.card-args dt {
+  color: var(--ink-soft);
+}
+
+.card-args dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: calc(var(--line) * 6);
+  overflow: hidden;
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding-top: calc(var(--line) / 2);
+}
+
+.card-actions p {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.go,
+.stop,
+.quiet {
+  border-radius: 999px;
+  padding: 0.25rem 1.125rem;
+  cursor: pointer;
+  border: 2px solid var(--ink);
+  background: transparent;
+  font-weight: 600;
+}
+
+.go {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.stop {
+  border-color: var(--margin);
+  color: var(--margin);
+}
+
+.quiet {
+  border-color: var(--rule-strong);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ── The vault's side: what Tino did ────────────────────────────────── */
+
+.ledger {
+  grid-area: ledger;
+  overflow-y: auto;
+  border-left: 1px solid var(--rule-strong);
+  background: var(--card);
+  padding: var(--line) 1.25rem;
+}
+
+.ledger h2 {
+  margin: 0 0 calc(var(--line) / 2);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.ledger ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.slip {
+  display: grid;
+  grid-template-areas:
+    "name"
+    "args"
+    "state";
+  padding: 0.375rem 0 0.375rem 0.75rem;
+  border-left: 3px solid var(--rule-strong);
+  margin-bottom: 0.5rem;
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
+}
+
+.slip-name {
+  grid-area: name;
+  font-weight: 600;
+}
+
+.slip-state {
+  grid-area: state;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+.slip-args {
+  grid-area: args;
+  color: var(--ink-soft);
+  font-family: var(--typed);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.slip-waiting {
+  border-left-color: var(--margin);
+}
+
+.slip-waiting .slip-state,
+.slip-error .slip-state,
+.slip-refused .slip-state {
+  color: var(--margin);
+}
+
+.slip-done {
+  border-left-color: var(--ok);
+}
+
+/* ── Controls ────────────────────────────────────────────────────────── */
+
+.controls {
+  grid-area: controls;
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1rem 1.5rem;
+  border-top: 1px solid var(--rule-strong);
+  background: var(--card);
+}
+
+.mic {
+  --level: 0;
+  flex: none;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 50%;
+  border: none;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  background: var(--ink);
+  color: var(--paper);
+  transition: box-shadow 80ms linear;
+}
+
+.mic-on {
+  background: var(--margin);
+  box-shadow: 0 0 0 calc(4px + var(--level) * 20px) rgb(210 70 60 / 0.22);
+}
+
+.type {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 0.75rem;
+  max-width: 40rem;
+}
+
+.type input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  border-bottom: 2px solid var(--rule-strong);
+  background: transparent;
+  padding: 0.25rem 0;
+}
+
+.type input:focus-visible {
+  outline: none;
+  border-bottom-color: var(--ink);
+}
+
+@keyframes arrive {
+  from {
+    transform: translateY(12px) rotate(-1.5deg);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(-0.4deg);
+    opacity: 1;
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .status-connecting .dot {
+    animation: none;
+  }
+  .mic {
+    transition: none;
+  }
+}
+
+@media (max-width: 52rem) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "bar"
+      "talk"
+      "ledger"
+      "controls";
+  }
+  .ledger-empty {
+    display: none;
+  }
+  .ledger {
+    border-left: none;
+    border-top: 1px solid var(--rule-strong);
+    max-height: 9rem;
+    padding: 0.75rem 1rem;
+  }
+  .talk {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .who {
+    text-align: left;
+  }
+  .card,
+  .outcome,
+  .problem {
+    margin-left: 0;
+    padding-left: 0;
+  }
+  .empty {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .empty h2 {
+    font-size: 1.3rem;
+  }
+  .card {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .card .card-args div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .controls {
+    padding: 0.75rem 1rem;
+  }
+}

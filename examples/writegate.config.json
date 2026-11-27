@@ -1,0 +1,19 @@
+{
+  "approvalPage": false,
+  "upstreams": {
+    "tino": {
+      "command": "uv",
+      "args": ["run", "--directory", "C:/path/to/SecondBrain", "tino"],
+      "tools": {
+        "vault_search": "read",
+        "vault_read_page": "read",
+        "vault_list_pages": "read",
+        "vault_answer": "read",
+        "vault_find": "read",
+        "vault_recent": "read",
+        "vault_status": "read",
+        "vault_subjects": "read"
+      }
+    }
+  }
+}

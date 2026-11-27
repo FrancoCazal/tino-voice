@@ -1,0 +1,7 @@
+node_modules
+dist
+.env
+*.log
+# Your own configuration, with your paths
+/tino-voice.config.json
+/writegate.config.json

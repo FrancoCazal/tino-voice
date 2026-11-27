@@ -1,0 +1,64 @@
+{
+  "name": "tino-voice",
+  "version": "0.1.0",
+  "description": "Talk to your MCP tools in real time with Gemini Live. Writes wait for your spoken yes, through writegate.",
+  "keywords": [
+    "voice",
+    "gemini-live",
+    "mcp",
+    "writegate",
+    "second-brain",
+    "realtime",
+    "agents"
+  ],
+  "license": "MIT",
+  "author": "Franco Cazal",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/FrancoCazal/tino-voice.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "tino-voice": "./dist/server/server.js"
+  },
+  "files": [
+    "dist",
+    "examples",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && vite build",
+    "start": "node dist/server/server.js",
+    "dev": "vite build && tsx watch src/server.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.web.json",
+    "test": "vitest run",
+    "smoke": "tsx scripts/smoke.ts"
+  },
+  "dependencies": {
+    "@google/genai": "^3.6.1",
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "writegate": "github:FrancoCazal/writegate#1153fee87796e923174948312b1d31ee9ddbeb67",
+    "ws": "^8.23.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@fontsource/atkinson-hyperlegible-next": "^5.3.0",
+    "@fontsource/courier-prime": "^5.3.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,133 @@
+# tino-voice
+
+Talk to your notes. tino-voice is a real-time voice interface for
+[TINO](https://github.com/FrancoCazal/SecondBrain), my second brain: you speak, Gemini Live
+answers out loud, and it reads your knowledge base through MCP tools. When it wants to change
+the knowledge base, it asks first, and the write runs only after you say yes, or click.
+
+![A save waiting for an answer](docs/confirm.png)
+
+TypeScript, Node 22 or later, React on the page. It works with any MCP server: TINO is the one
+it was built for.
+
+> **Status: 0.1.** Everything but the model is tested: the page, the audio, the server, the MCP
+> side and the approvals, with a stand-in for Gemini. A conversation with the real Gemini Live
+> needs your API key: see [What is not tested](#what-is-not-tested).
+
+## How it works
+
+```
+browser ──WebSocket──▶ tino-voice (Node) ──Live API──▶ Gemini Live
+ mic, 16 kHz PCM        │   function calls, transcripts, 24 kHz audio back
+ speakers, 24 kHz       │
+                        └──MCP, stdio──▶ writegate-mcp ──MCP──▶ TINO
+                                          approvals, once-only writes
+```
+
+- **Audio.** The page captures the microphone in an AudioWorklet, resamples it to 16 kHz PCM16
+  and streams it in 40 ms chunks. Gemini's 24 kHz audio is queued and played back; when you
+  talk over it, playback stops at once.
+- **Tools.** tino-voice lists the MCP server's tools and declares them to Gemini as functions.
+  A function call becomes an MCP tool call, and a read's result goes back as the function's
+  response.
+- **Writes.** The MCP server is [writegate](https://github.com/FrancoCazal/writegate) in front of
+  TINO. A write becomes a proposal, and writegate asks for approval through MCP elicitation.
+  tino-voice answers Gemini at once that the write is waiting, shows the card above, and keeps
+  the MCP request open until you answer. When you say yes, writegate runs the write once, with
+  the arguments on the card, and its result reaches Gemini as a message from the app.
+
+## Who approves
+
+The model cannot approve anything. It has no function for it, and a yes counts only when:
+
+- it is in the transcript of **your microphone**, not in what the model says or in text typed
+  into the page;
+- it was said **after the question**: "save this, yes" in the request is not an answer;
+- it is a short, plain yes. "Sí", "dale", "confirmo" or "ok" approve; anything with a "no",
+  "esperá" or "no sé" in it does not. Unclear speech leaves the write waiting;
+- **exactly one** write is waiting. With two, only the buttons answer.
+
+A write nobody answers in 55 seconds is declined. So is one the model cancels, or one still
+waiting when the page closes. With `"voiceConfirm": false`, only the buttons approve.
+
+The page's socket accepts connections from its own origin only, so another site open in the same
+browser cannot talk to your tools or answer for you.
+
+## Running it
+
+You need Node 22, a [Gemini API key](https://aistudio.google.com/apikey) and an MCP server. For
+TINO, also [uv](https://docs.astral.sh/uv/) and its repository.
+
+```bash
+git clone https://github.com/FrancoCazal/tino-voice.git
+cd tino-voice
+npm ci
+npm run build
+```
+
+Copy the two files from [`examples/`](examples) next to `package.json` and set your path in
+`writegate.config.json`:
+
+```json
+"args": ["run", "--directory", "C:/path/to/SecondBrain", "tino"]
+```
+
+Put the key in a `.env` file:
+
+```
+GEMINI_API_KEY=...
+```
+
+Then `npm start` and open http://127.0.0.1:4320. Chrome or Edge; allow the microphone. Use
+headphones if you can: echo cancellation is on, but a speaker playing the model's question back
+into the microphone is worth avoiding.
+
+## Configuration
+
+`tino-voice.config.json`:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `mcp` | | The MCP server to start: `command`, `args`, `env`, `cwd`. `"writegate-mcp"` runs the writegate that comes with tino-voice. `${NAME}` in `args` and `env` takes the value from the environment. |
+| `model` | `gemini-3.8-live` | A Gemini model that speaks the Live API. |
+| `voice` | the model's | A prebuilt voice name, such as `Puck`. |
+| `instructions` | | Added to the built-in instructions: who you are, how to speak. |
+| `voiceConfirm` | `true` | Take a spoken yes or no as the answer to a write. |
+| `answerTimeoutSeconds` | `55` | How long a write waits. MCP requests time out at 60. |
+| `nonBlockingTools` | `true` | Let the model keep talking while a tool runs. Turn it off for a model that only supports blocking function calls. |
+| `maxResultChars` | `12000` | Longer tool results are cut before they reach the model. |
+| `host`, `port` | `127.0.0.1`, `4320` | Where the page is served. |
+
+`writegate.config.json` says which tools are reads; every other tool is a write and waits for
+approval. The [writegate README](https://github.com/FrancoCazal/writegate#mcp-proxy) has the
+rest of its options.
+
+## Tests
+
+```bash
+npm test          # parsers, the session, the server
+npm run smoke     # the page in Chromium, with a fake microphone (needs Playwright)
+```
+
+The session and server tests run writegate's real proxy in memory, in front of a small notes
+server, with a recording stand-in for Gemini. They cover reads, a spoken yes and no, a yes said
+before the question, the model's own words and typed text not counting as an answer, two writes
+waiting, a refusal before anyone is asked, cancellation, timeouts, audio both ways, the origin
+check, and a newer page taking over.
+
+The smoke script opens the built page in Chromium with a fake microphone, checks that 16 kHz
+audio reaches the model in 40 ms chunks, plays a reply, and approves a save from the card.
+
+## What is not tested
+
+- **The real Gemini Live.** The stand-in sends the messages the Live API documents; the model's
+  actual behavior, voice and latency need a key. The Live API's limits on session length
+  apply: context compression is on, and session resumption is not implemented.
+- **Firefox and Safari.** Only Chromium runs the smoke test.
+- **A spoken yes is still speech recognition.** It is the transcript of your microphone, which
+  the model cannot write to, but recognition can mishear. For writes you cannot undo, turn
+  `voiceConfirm` off.
+
+## License
+
+MIT

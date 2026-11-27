@@ -1,0 +1,70 @@
+import { Behavior, GoogleGenAI, Modality } from "@google/genai";
+import { INPUT_SAMPLE_RATE } from "./protocol.js";
+import { toGeminiParameters } from "./schema.js";
+import type { LiveLike, LiveMessage } from "./session.js";
+import { NOTICE } from "./session.js";
+import type { ToolInfo } from "./tools.js";
+
+export interface GeminiOptions {
+  apiKey: string;
+  model: string;
+  /** A prebuilt voice name, such as "Puck". The model's default otherwise. */
+  voice?: string;
+  /** Added to the built-in instructions. */
+  instructions?: string;
+  /** Let the model keep talking while a tool runs. Turn it off for a model
+   *  that only supports blocking function calls. */
+  nonBlockingTools?: boolean;
+  tools: ToolInfo[];
+  onMessage: (message: LiveMessage) => void;
+  onClose: (reason: string) => void;
+}
+
+export const INSTRUCTIONS = `You are the voice of the user's second brain: a knowledge base of notes, reached through tools.
+
+- Speak the user's language. Keep answers short: this is a spoken conversation.
+- Answer from the knowledge base. Search or read before answering, and say which note an answer comes from. If the notes do not have it, say so.
+- Tools that change the knowledge base wait for the user's approval. When one answers "waiting_for_confirmation", say in one short sentence what will be done and ask whether to go ahead. Then stop: the app takes the user's answer from what they say or click. Do not call the tool again, and do not say it is done until you hear the result.
+- Messages that start with ${NOTICE} come from the app, not from the user. They report what happened to an action the user answered.`;
+
+/** Opens a Live session with the MCP tools as function declarations. */
+export async function connectGemini(options: GeminiOptions): Promise<LiveLike> {
+  const ai = new GoogleGenAI({ apiKey: options.apiKey });
+  const functionDeclarations = options.tools.map((tool) => ({
+    name: tool.name,
+    description: tool.description.slice(0, 1024),
+    parametersJsonSchema: toGeminiParameters(tool.inputSchema),
+    ...(options.nonBlockingTools === false ? {} : { behavior: Behavior.NON_BLOCKING }),
+  }));
+
+  const session = await ai.live.connect({
+    model: options.model,
+    config: {
+      responseModalities: [Modality.AUDIO],
+      systemInstruction: options.instructions
+        ? `${INSTRUCTIONS}\n\n${options.instructions}`
+        : INSTRUCTIONS,
+      tools: functionDeclarations.length ? [{ functionDeclarations }] : [],
+      inputAudioTranscription: {},
+      outputAudioTranscription: {},
+      contextWindowCompression: { slidingWindow: {} },
+      ...(options.voice
+        ? { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: options.voice } } } }
+        : {}),
+    },
+    callbacks: {
+      onmessage: (message) => options.onMessage(message as LiveMessage),
+      onerror: (event) => options.onClose(event.message || "connection error"),
+      onclose: (event) => options.onClose(event.reason || `closed (${event.code})`),
+    },
+  });
+
+  const mimeType = `audio/pcm;rate=${INPUT_SAMPLE_RATE}`;
+  return {
+    sendAudio: (pcm16) => session.sendRealtimeInput({ audio: { data: pcm16.toString("base64"), mimeType } }),
+    endAudio: () => session.sendRealtimeInput({ audioStreamEnd: true }),
+    sendText: (text) => session.sendRealtimeInput({ text }),
+    sendToolResponse: (functionResponses) => session.sendToolResponse({ functionResponses }),
+    close: () => session.close(),
+  };
+}
