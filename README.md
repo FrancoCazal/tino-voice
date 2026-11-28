@@ -167,6 +167,16 @@ audio reaches the model in 40 ms chunks, plays a reply, and approves a save from
   the model cannot write to, but recognition can mishear. For writes you cannot undo, turn
   `voiceConfirm` off.
 
+## Documentation
+
+- [Architecture](docs/architecture.md): the parts, the audio, a read's and a write's path, who
+  approves, timeouts, and what the page and the server say to each other, with diagrams.
+- [Setup](docs/setup.md): TINO, WhisperDocs, both at once, the settings worth changing, and what
+  to do when something goes wrong.
+- [Decisions](docs/decisions/README.md): nine notes, from why the Live session lives in the
+  server to why a yes must be short and plain.
+- [Roadmap](docs/roadmap.md).
+
 ## License
 
 MIT
