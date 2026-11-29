@@ -22,6 +22,22 @@ interface Outcome {
 
 let nextLine = 0;
 
+/** How tall each bar of the level meter is, as a share of the voice's level. */
+const BARS = [0.35, 0.6, 1, 0.5, 0.85, 0.7, 0.4, 0.65, 0.3];
+
+/** Moves the light under the pointer: CSS variables, so React does not re-render. */
+function follow(event: React.PointerEvent<HTMLDivElement>) {
+  if (event.pointerType !== "mouse") return;
+  const box = event.currentTarget.getBoundingClientRect();
+  event.currentTarget.style.setProperty("--mx", `${Math.round(event.clientX - box.left)}px`);
+  event.currentTarget.style.setProperty("--my", `${Math.round(event.clientY - box.top)}px`);
+}
+
+function unfollow(event: React.PointerEvent<HTMLDivElement>) {
+  event.currentTarget.style.setProperty("--mx", "-999px");
+  event.currentTarget.style.setProperty("--my", "-999px");
+}
+
 export function App() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [micOn, setMicOn] = useState(false);
@@ -185,9 +201,17 @@ export function App() {
           : t.idle;
 
   return (
-    <div className="shell" style={{ "--who": `${Math.max(4.5, config.name.length * 0.62).toFixed(2)}rem` } as React.CSSProperties}>
+    <div
+      className="shell"
+      style={{ "--who": `${Math.max(4.5, config.name.length * 0.62).toFixed(2)}rem` } as React.CSSProperties}
+      onPointerMove={follow}
+      onPointerLeave={unfollow}
+    >
       <header className="bar">
-        <h1>{config.name}</h1>
+        <div className="brand">
+          <Logo />
+          <h1>{config.name}</h1>
+        </div>
         <p className={`status status-${phase}`} role="status">
           <span className="dot" aria-hidden="true" />
           {statusText}
@@ -246,28 +270,37 @@ export function App() {
       </aside>
 
       <footer className="controls">
-        <button
-          type="button"
-          className={`mic${micOn ? " mic-on" : ""}`}
-          style={{ "--level": level.toFixed(2) } as React.CSSProperties}
-          onClick={phase === "live" || phase === "connecting" ? (micOn ? muteMic : startMic) : start}
-          aria-pressed={micOn}
-          aria-label={phase === "live" || phase === "connecting" ? (micOn ? t.mute : t.unmute) : t.start}
-        >
-          <MicIcon off={!micOn && (phase === "live" || phase === "connecting")} />
-        </button>
-        <form className="type" onSubmit={submit}>
-          <input
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder={t.typePlaceholder}
-            disabled={phase !== "live"}
-            aria-label={t.typePlaceholder}
-          />
-          <button type="submit" className="quiet" disabled={phase !== "live" || !draft.trim()}>
-            {t.send}
-          </button>
-        </form>
+        <div className="dock">
+          <div className={`mic-wrap${micOn ? " listening" : ""}`}>
+            <button
+              type="button"
+              className={`mic${micOn ? " mic-on" : ""}`}
+              style={{ "--level": level.toFixed(2) } as React.CSSProperties}
+              onClick={phase === "live" || phase === "connecting" ? (micOn ? muteMic : startMic) : start}
+              aria-pressed={micOn}
+              aria-label={phase === "live" || phase === "connecting" ? (micOn ? t.mute : t.unmute) : t.start}
+            >
+              <MicIcon off={!micOn && (phase === "live" || phase === "connecting")} />
+            </button>
+          </div>
+          <div className="level" aria-hidden="true">
+            {BARS.map((share, index) => (
+              <span key={index} style={{ height: `${micOn ? Math.round(4 + level * 24 * share) : 3}px` }} />
+            ))}
+          </div>
+          <form className="type" onSubmit={submit}>
+            <input
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder={t.typePlaceholder}
+              disabled={phase !== "live"}
+              aria-label={t.typePlaceholder}
+            />
+            <button type="submit" className="quiet" disabled={phase !== "live" || !draft.trim()}>
+              {t.send}
+            </button>
+          </form>
+        </div>
       </footer>
     </div>
   );
@@ -278,6 +311,9 @@ function ConfirmCard(props: { ask: Confirmation; voice: boolean; onAnswer: (id: 
   const entries = Object.entries(ask.args);
   return (
     <section className="card" aria-label={t.confirmTitle}>
+      <span className="card-tab" aria-hidden="true">
+        {t.cardTab}
+      </span>
       <header className="card-head">
         <span>{t.confirmTitle}</span>
         {ask.digest ? (
@@ -304,7 +340,10 @@ function ConfirmCard(props: { ask: Confirmation; voice: boolean; onAnswer: (id: 
         <button type="button" className="stop" onClick={() => onAnswer(ask.id, false)}>
           {t.reject}
         </button>
-        <p className="muted">{voice ? t.sayIt : t.sayItOff}</p>
+        <p className="muted">
+          {voice ? <WaveIcon /> : null}
+          {voice ? t.sayIt : t.sayItOff}
+        </p>
       </div>
     </section>
   );
@@ -319,6 +358,24 @@ function argsLine(args: Record<string, unknown>): string {
   const first = Object.values(args).find((value) => typeof value === "string" && value.trim());
   if (typeof first !== "string") return "";
   return first.length > 60 ? `${first.slice(0, 60)}…` : first;
+}
+
+function Logo() {
+  return (
+    <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+      <rect x="2" y="2" width="28" height="28" rx="6" fill="#14171c" stroke="#2e333b" />
+      <path d="M10 6v20" stroke="#89ceff" strokeWidth="2" strokeLinecap="round" />
+      <path d="M14 11h10M14 16h6M14 21h8" stroke="#ededed" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function WaveIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" stroke="#89ceff" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
 }
 
 function MicIcon(props: { off: boolean }) {
