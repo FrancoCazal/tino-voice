@@ -6,7 +6,7 @@ import WebSocket from "ws";
 import type { ServerEvent } from "../src/protocol.js";
 import { type Running, startServer } from "../src/server.js";
 import type { LiveMessage } from "../src/session.js";
-import { FakeLive, toolsBehindWritegate } from "./helpers.js";
+import { callTool, FakeLive, FakeModel, goAway, resumption, toolsBehindWritegate } from "./helpers.js";
 
 const webRoot = mkdtempSync(join(tmpdir(), "tino-voice-web-"));
 writeFileSync(join(webRoot, "index.html"), "<!doctype html><title>Tino</title>");
@@ -98,6 +98,58 @@ describe("the server", () => {
     await client.until(() => t.notes.length === 1);
     expect(t.notes).toEqual(["from the page"]);
     client.socket.close();
+  });
+
+  it("keeps the page connected while the model's session moves to a new connection", async () => {
+    const { tools, notes } = await toolsBehindWritegate();
+    const model = new FakeModel();
+    running = await startServer({
+      config: { host: "127.0.0.1", port: 0, voiceConfirm: true, maxResultChars: 1000 },
+      tools,
+      webRoot,
+      log: () => {},
+      connectLive: model.connect,
+    });
+    const client = open(running.url);
+    const states = () => client.events.flatMap((e) => (e.type === "status" ? [e.state] : []));
+    await client.until(() => states().includes("ready"));
+    const first = model.live;
+
+    first.deliver(callTool("c1", "tino__save_info", { content: "across connections" }));
+    await client.until(() => client.events.some((e) => e.type === "confirm"));
+    first.deliver(resumption("h-1"));
+    first.deliver(goAway("5s"));
+    await client.until(() => states().filter((state) => state === "ready").length === 2);
+    first.drop();
+    expect(states()).toEqual(["connecting", "ready", "resuming", "ready"]);
+    expect(model.live.handle).toBe("h-1");
+
+    const confirm = client.events.find((e) => e.type === "confirm");
+    if (confirm?.type !== "confirm") throw new Error("no confirmation");
+    client.socket.send(JSON.stringify({ type: "answer", id: confirm.confirmation.id, approve: true }));
+    await client.until(() => model.live.texts.length === 1);
+    expect(notes).toEqual(["across connections"]);
+    expect(model.live.texts[0]).toMatch(/^\[app\] The action tino__save_info .* finished/);
+    expect(client.socket.readyState).toBe(WebSocket.OPEN);
+    client.socket.close();
+  });
+
+  it("closes the page's socket when the model ends the session", async () => {
+    const { tools } = await toolsBehindWritegate();
+    const model = new FakeModel();
+    running = await startServer({
+      config: { host: "127.0.0.1", port: 0, voiceConfirm: true, maxResultChars: 1000 },
+      tools,
+      webRoot,
+      log: () => {},
+      connectLive: model.connect,
+    });
+    const client = open(running.url);
+    await client.until(() => client.events.some((e) => e.type === "status" && e.state === "ready"));
+    const closed = new Promise<number>((resolve) => client.socket.on("close", resolve));
+    model.live.drop("Session expired");
+    expect(await closed).toBe(1000);
+    expect(client.events).toContainEqual({ type: "status", state: "closed", detail: "Session expired" });
   });
 
   it("gives the conversation to the newest page", async () => {

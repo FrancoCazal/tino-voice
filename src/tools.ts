@@ -84,7 +84,7 @@ export async function connectToolHost(
   const answeredListeners: AnsweredListener[] = [];
 
   const client = new Client(
-    { name: "tino-voice", version: "0.2.0" },
+    { name: "tino-voice", version: "0.3.0" },
     { capabilities: { elicitation: { form: {} } } },
   );
 

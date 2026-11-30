@@ -8,13 +8,15 @@ import { type WebSocket, WebSocketServer } from "ws";
 import { type Config, loadConfig } from "./config.js";
 import { connectGemini } from "./gemini.js";
 import type { ClientEvent, PageConfig, ServerEvent } from "./protocol.js";
-import { type LiveLike, type LiveMessage, VoiceSession } from "./session.js";
+import { type ConnectLive, VoiceSession } from "./session.js";
 import { spawnToolHost, type ToolHost } from "./tools.js";
 
 // tino-voice [--config tino-voice.config.json]
 //
 // Serves the page and a WebSocket on 127.0.0.1. One conversation at a time: a
 // new page replaces the old one.
+
+export type { ConnectLive };
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -27,14 +29,9 @@ const TYPES: Record<string, string> = {
   ".woff2": "font/woff2",
 };
 
-export type ConnectLive = (handlers: {
-  onMessage: (message: LiveMessage) => void;
-  onClose: (reason: string) => void;
-}) => Promise<LiveLike>;
-
 export interface StartOptions {
   config: Pick<Config, "host" | "port" | "voiceConfirm" | "maxResultChars"> &
-    Partial<Pick<Config, "name" | "labels">>;
+    Partial<Pick<Config, "name" | "labels" | "voiceConfirmTools">>;
   tools: ToolHost;
   connectLive: ConnectLive;
   /** The built page. */
@@ -111,11 +108,11 @@ export async function startServer(options: StartOptions): Promise<Running> {
     sockets.handleUpgrade(request, socket, head, (ws) => sockets.emit("connection", ws, request));
   });
 
-  let current: { socket: WebSocket; session?: VoiceSession } | undefined;
+  let current: { socket: WebSocket } | undefined;
 
   sockets.on("connection", async (socket: WebSocket) => {
     if (current) current.socket.close(4000, "Another page took over.");
-    const entry: { socket: WebSocket; session?: VoiceSession } = { socket };
+    const entry = { socket };
     current = entry;
     const send = (event: ServerEvent) => {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(event));
@@ -123,10 +120,21 @@ export async function startServer(options: StartOptions): Promise<Running> {
     const play = (pcm: Buffer) => {
       if (socket.readyState === socket.OPEN) socket.send(pcm, { binary: true });
     };
+    const session = new VoiceSession({
+      connect: connectLive,
+      tools,
+      send,
+      play,
+      voiceConfirm: config.voiceConfirm,
+      voiceConfirmTools: config.voiceConfirmTools ?? {},
+      maxResultChars: config.maxResultChars,
+      log,
+      onEnd: () => socket.close(1000, "The model closed the session."),
+    });
+    let ready = false;
 
     socket.on("message", (data, isBinary) => {
-      const session = entry.session;
-      if (!session) return;
+      if (!ready) return;
       if (isBinary) {
         session.audio(Buffer.isBuffer(data) ? data : Buffer.from(data as ArrayBuffer));
         return;
@@ -142,31 +150,17 @@ export async function startServer(options: StartOptions): Promise<Running> {
       else if (event.type === "audio-end") session.audioEnd();
     });
     socket.on("close", () => {
-      entry.session?.close();
+      session.close();
       if (current === entry) current = undefined;
     });
 
     send({ type: "status", state: "connecting" });
     try {
-      const live = await connectLive({
-        onMessage: (message) => entry.session?.receive(message),
-        onClose: (reason) => {
-          send({ type: "status", state: "closed", detail: reason });
-          socket.close(1000, "The model closed the session.");
-        },
-      });
-      if (socket.readyState !== socket.OPEN) {
-        live.close();
-        return;
-      }
-      entry.session = new VoiceSession({
-        live,
-        tools,
-        send,
-        play,
-        voiceConfirm: config.voiceConfirm,
-        maxResultChars: config.maxResultChars,
-      });
+      // If the page goes away meanwhile, the session closes the connection
+      // as soon as it opens.
+      await session.start();
+      if (socket.readyState !== socket.OPEN) return;
+      ready = true;
       send({ type: "status", state: "ready" });
       log("conversation started");
     } catch (error) {
@@ -214,7 +208,7 @@ async function main() {
     tools,
     webRoot,
     log,
-    connectLive: (handlers) =>
+    connectLive: (handlers, handle) =>
       connectGemini({
         apiKey,
         model: config.model,
@@ -223,6 +217,7 @@ async function main() {
         nonBlockingTools: config.nonBlockingTools,
         ...(config.voice ? { voice: config.voice } : {}),
         ...(config.instructions ? { instructions: config.instructions } : {}),
+        ...(handle ? { handle } : {}),
         ...handlers,
       }),
   });

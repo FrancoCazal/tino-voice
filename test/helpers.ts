@@ -3,14 +3,23 @@ import { InMemoryTransport, McpServer } from "@modelcontextprotocol/server";
 import { createMcpProxy } from "writegate/mcp";
 import { z } from "zod";
 import type { ServerEvent } from "../src/protocol.js";
-import { type LiveLike, type LiveMessage, VoiceSession } from "../src/session.js";
+import {
+  type ConnectLive,
+  type LiveHandlers,
+  type LiveLike,
+  type LiveMessage,
+  type SessionOptions,
+  VoiceSession,
+} from "../src/session.js";
 import { connectToolHost, type ToolHost } from "../src/tools.js";
 
-/** A notes server: TINO's names, or WhisperDocs' with `docs`. */
+/** A notes server: TINO's names, or WhisperDocs' with `docs`. Besides the
+ *  search and the save, a write that replaces a note. */
 export async function notesServer(kind: "tino" | "docs" = "tino") {
   const notes: string[] = [];
   const search = kind === "tino" ? "search" : "search_documents";
   const save = kind === "tino" ? "save_info" : "ingest_document";
+  const replace = kind === "tino" ? "vault_replace_raw" : "replace_document";
   const server = new McpServer({ name: "notes", version: "1" });
   server.registerTool(
     search,
@@ -36,11 +45,22 @@ export async function notesServer(kind: "tino" | "docs" = "tino") {
       return { content: [{ type: "text", text: JSON.stringify({ saved_at: `raw/${notes.length}.md` }) }] };
     },
   );
+  server.registerTool(
+    replace,
+    {
+      description: "Replace a note's content",
+      inputSchema: z.object({ index: z.number(), content: z.string() }),
+    },
+    async ({ index, content }) => {
+      notes[index] = content;
+      return { content: [{ type: "text", text: "replaced" }] };
+    },
+  );
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
   const client = new Client({ name: "writegate", version: "1" });
   await client.connect(clientSide);
-  return { notes, client, search, save };
+  return { notes, client, search, save, replace };
 }
 
 /** writegate's proxy in front of the notes server, and tino-voice's tool host
@@ -56,6 +76,7 @@ export async function toolsBehindWritegate(options: { answerTimeoutMs?: number; 
         client: up.client,
         tools: {
           [up.search]: "read",
+          [up.replace]: "write",
           [up.save]: {
             kind: "write",
             validate: (args: Record<string, unknown>) =>
@@ -73,7 +94,8 @@ export async function toolsBehindWritegate(options: { answerTimeoutMs?: number; 
   return { notes: up.notes, tools, proxy };
 }
 
-/** A Live session that records what it was sent. */
+/** A Live connection that records what it was sent. With handlers, it can
+ *  also play the model's side: deliver messages, and end the connection. */
 export class FakeLive implements LiveLike {
   audio: Buffer[] = [];
   texts: string[] = [];
@@ -81,6 +103,25 @@ export class FakeLive implements LiveLike {
   ended = 0;
   closed = false;
   private waiters: (() => void)[] = [];
+
+  constructor(
+    /** The handle it resumed a session from; none for a new session. */
+    readonly handle?: string,
+    private readonly handlers?: LiveHandlers,
+  ) {}
+
+  /** A message from the model on this connection. */
+  deliver(message: LiveMessage) {
+    this.handlers?.onMessage(message);
+  }
+
+  /** The model's side ends this connection, as the Live API does when the
+   *  time a goAway announced runs out. */
+  drop(reason = "The connection was aborted.") {
+    if (this.closed) return;
+    this.closed = true;
+    this.handlers?.onClose(reason);
+  }
 
   sendAudio(pcm16: Buffer) {
     this.audio.push(pcm16);
@@ -96,8 +137,11 @@ export class FakeLive implements LiveLike {
     this.responses.push(...responses);
     this.wake();
   }
+  /** Closing from this side reports the close too, as a WebSocket does. */
   close() {
+    if (this.closed) return;
     this.closed = true;
+    queueMicrotask(() => this.handlers?.onClose("closed (1000)"));
   }
 
   private wake() {
@@ -117,22 +161,67 @@ export class FakeLive implements LiveLike {
   }
 }
 
-export function sessionWith(tools: ToolHost, options: { voiceConfirm?: boolean } = {}) {
-  const live = new FakeLive();
+/**
+ * The Live API, standing in for Gemini: each connection is a FakeLive, the
+ * first for a new session, the next ones resuming from the handle they were
+ * given. `failNext` makes the next connection fail to open.
+ */
+export class FakeModel {
+  lives: FakeLive[] = [];
+  failNext = false;
+
+  connect: ConnectLive = async (handlers, handle) => {
+    await Promise.resolve();
+    if (this.failNext) {
+      this.failNext = false;
+      throw new Error("The model is unavailable.");
+    }
+    const live = new FakeLive(handle, handlers);
+    this.lives.push(live);
+    return live;
+  };
+
+  /** The newest connection. */
+  get live(): FakeLive {
+    const live = this.lives.at(-1);
+    if (!live) throw new Error("no connection yet");
+    return live;
+  }
+}
+
+type SessionWithOptions = Pick<SessionOptions, "voiceConfirm" | "voiceConfirmTools">;
+
+export async function sessionWith(tools: ToolHost, options: SessionWithOptions = {}) {
+  const model = new FakeModel();
   const events: ServerEvent[] = [];
   const played: Buffer[] = [];
+  const logs: string[] = [];
+  const ends: string[] = [];
   const session = new VoiceSession({
-    live,
+    connect: model.connect,
     tools,
     send: (event) => events.push(event),
     play: (pcm) => played.push(pcm),
+    log: (message) => logs.push(message),
+    onEnd: (reason) => ends.push(reason),
     ...options,
   });
-  return { live, events, played, session };
+  await session.start();
+  return { live: model.live, model, events, played, logs, ends, session };
 }
 
 export const say = (text: string, finished = true): LiveMessage => ({
   serverContent: { inputTranscription: { text, finished } },
+});
+
+/** The Live API's notice that it will end the connection: `timeLeft` is a
+ *  protobuf Duration, such as "10s". */
+export const goAway = (timeLeft = "10s"): LiveMessage => ({ goAway: { timeLeft } });
+
+/** A handle the session can be resumed from; without one, a moment it
+ *  cannot be, as while the model runs a function call or generates. */
+export const resumption = (newHandle?: string): LiveMessage => ({
+  sessionResumptionUpdate: newHandle ? { newHandle, resumable: true } : { newHandle: "", resumable: false },
 });
 
 export const callTool = (id: string, name: string, args: Record<string, unknown>): LiveMessage => ({

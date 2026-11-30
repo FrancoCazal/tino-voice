@@ -161,7 +161,8 @@ input {
   animation: pulse 1.6s ease-out infinite;
 }
 
-.status-connecting .dot {
+.status-connecting .dot,
+.status-resuming .dot {
   background: var(--sky);
   animation: blink 1s steps(2) infinite;
 }
@@ -702,6 +703,7 @@ button:disabled {
   .card,
   .status-live .dot,
   .status-connecting .dot,
+  .status-resuming .dot,
   .line-live p::after,
   .mic-wrap.listening::before {
     animation: none;

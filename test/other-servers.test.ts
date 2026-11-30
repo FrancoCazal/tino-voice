@@ -11,7 +11,7 @@ const confirmations = (events: ServerEvent[]) =>
 describe("a server that asks its own questions", () => {
   it("gets a spoken yes in its own field", async () => {
     const { tools, documents } = await selfConfirmingServer();
-    const t = sessionWith(tools);
+    const t = await sessionWith(tools);
     t.session.receive(callTool("c1", "delete_document", { document_id: 3 }));
     await t.live.until(() => confirmations(t.events).length === 1);
     expect(confirmations(t.events)[0]).toMatchObject({
@@ -27,7 +27,7 @@ describe("a server that asks its own questions", () => {
 
   it("gets a spoken no as a no", async () => {
     const { tools, documents } = await selfConfirmingServer();
-    const t = sessionWith(tools);
+    const t = await sessionWith(tools);
     t.session.receive(callTool("c1", "delete_document", { document_id: 3 }));
     await t.live.until(() => confirmations(t.events).length === 1);
     t.session.receive(say("No"));
@@ -38,7 +38,7 @@ describe("a server that asks its own questions", () => {
 
   it("declines a form that asks for more than yes or no, without showing it", async () => {
     const { tools } = await selfConfirmingServer();
-    const t = sessionWith(tools);
+    const t = await sessionWith(tools);
     t.session.receive(callTool("c1", "survey", {}));
     await t.live.until(() => t.live.responses.length === 1);
     expect(confirmations(t.events)).toEqual([]);

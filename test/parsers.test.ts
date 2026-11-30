@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyReply, parseAskedWrite } from "../src/confirm.js";
+import { classifyReply, namedCard, parseAskedWrite } from "../src/confirm.js";
 import { toGeminiParameters } from "../src/schema.js";
 
 describe("classifyReply", () => {
@@ -24,6 +24,33 @@ describe("classifyReply", () => {
     ["sí pero antes contame qué notas tenés sobre transformers y atención", undefined],
   ])("%j is %s", (text, expected) => {
     expect(classifyReply(text)).toBe(expected);
+  });
+});
+
+describe("namedCard", () => {
+  it.each([
+    ["The first one, yes", 1],
+    ["Yes to the second one", 2],
+    ["the 2nd one, no", 2],
+    ["Number three, yes", 3],
+    ["card 2, yes", 2],
+    ["Yes, 2", 2],
+    ["The last one, no", "last"],
+    ["La primera, sí", 1],
+    ["Sí, la segunda", 2],
+    ["sí, la dos", 2],
+    ["el uno, no", 1],
+    ["Número 3, sí", 3],
+    ["La última, no", "last"],
+    ["Yes", undefined],
+    ["Yes, that one", undefined],
+    ["Sí, las dos", undefined],
+    ["Sí, un segundo", undefined],
+    ["Yes, one second", undefined],
+    ["First yes, second no", "several"],
+    ["la uno sí y la dos no", "several"],
+  ])("%j names %j", (text, expected) => {
+    expect(namedCard(text)).toBe(expected);
   });
 });
 

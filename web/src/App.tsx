@@ -3,7 +3,8 @@ import type { ClientEvent, Confirmation, PageConfig, ServerEvent } from "../../s
 import { Player, startMicrophone } from "./audio.js";
 import { setLabels, t, toolLabel } from "./i18n.js";
 
-type Phase = "idle" | "connecting" | "live" | "closed";
+/** `resuming`: the server moves the conversation to a new Live connection. */
+type Phase = "idle" | "connecting" | "live" | "resuming" | "closed";
 
 interface Line {
   id: number;
@@ -61,6 +62,7 @@ export function App() {
     switch (event.type) {
       case "status":
         if (event.state === "ready") setPhase("live");
+        if (event.state === "resuming") setPhase("resuming");
         if (event.state === "closed") {
           setPhase("closed");
           if (event.detail) setProblem(event.detail);
@@ -85,7 +87,7 @@ export function App() {
         });
         break;
       case "confirm":
-        setAsks((current) => [...current, event.confirmation]);
+        setAsks((current) => [...current, event.confirmation].sort((a, b) => a.number - b.number));
         break;
       case "confirmed":
         setAsks((current) => current.filter((ask) => ask.id !== event.id));
@@ -163,10 +165,14 @@ export function App() {
 
   const answer = (id: string, approve: boolean) => send({ type: "answer", id, approve });
 
+  // While the server resumes, what is typed waits there for the new connection.
+  const talking = phase === "live" || phase === "resuming";
+  const inCall = talking || phase === "connecting";
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const text = draft.trim();
-    if (!text || phase !== "live") return;
+    if (!text || !talking) return;
     send({ type: "text", text });
     setDraft("");
   };
@@ -192,13 +198,15 @@ export function App() {
   const statusText =
     phase === "connecting"
       ? t.connecting
-      : phase === "live"
-        ? micOn
-          ? t.ready
-          : t.muted
-        : phase === "closed"
-          ? t.closed
-          : t.idle;
+      : phase === "resuming"
+        ? t.resuming
+        : phase === "live"
+          ? micOn
+            ? t.ready
+            : t.muted
+          : phase === "closed"
+            ? t.closed
+            : t.idle;
 
   return (
     <div
@@ -216,7 +224,7 @@ export function App() {
           <span className="dot" aria-hidden="true" />
           {statusText}
         </p>
-        {phase === "live" || phase === "connecting" ? (
+        {inCall ? (
           <button type="button" className="quiet" onClick={end}>
             {t.end}
           </button>
@@ -242,7 +250,7 @@ export function App() {
         )}
 
         {asks.map((ask) => (
-          <ConfirmCard key={ask.id} ask={ask} onAnswer={answer} voice={config.voiceConfirm && asks.length === 1} />
+          <ConfirmCard key={ask.id} ask={ask} onAnswer={answer} several={asks.length > 1} />
         ))}
         {outcomes.length > 0 && asks.length === 0 ? (
           <p className={`outcome ${outcomes[0]?.good ? "outcome-good" : "outcome-bad"}`}>{outcomes[0]?.text}</p>
@@ -276,11 +284,11 @@ export function App() {
               type="button"
               className={`mic${micOn ? " mic-on" : ""}`}
               style={{ "--level": level.toFixed(2) } as React.CSSProperties}
-              onClick={phase === "live" || phase === "connecting" ? (micOn ? muteMic : startMic) : start}
+              onClick={inCall ? (micOn ? muteMic : startMic) : start}
               aria-pressed={micOn}
-              aria-label={phase === "live" || phase === "connecting" ? (micOn ? t.mute : t.unmute) : t.start}
+              aria-label={inCall ? (micOn ? t.mute : t.unmute) : t.start}
             >
-              <MicIcon off={!micOn && (phase === "live" || phase === "connecting")} />
+              <MicIcon off={!micOn && inCall} />
             </button>
           </div>
           <div className="level" aria-hidden="true">
@@ -293,10 +301,10 @@ export function App() {
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               placeholder={t.typePlaceholder}
-              disabled={phase !== "live"}
+              disabled={!talking}
               aria-label={t.typePlaceholder}
             />
-            <button type="submit" className="quiet" disabled={phase !== "live" || !draft.trim()}>
+            <button type="submit" className="quiet" disabled={!talking || !draft.trim()}>
               {t.send}
             </button>
           </form>
@@ -306,13 +314,15 @@ export function App() {
   );
 }
 
-function ConfirmCard(props: { ask: Confirmation; voice: boolean; onAnswer: (id: string, approve: boolean) => void }) {
-  const { ask, voice, onAnswer } = props;
+function ConfirmCard(props: { ask: Confirmation; several: boolean; onAnswer: (id: string, approve: boolean) => void }) {
+  const { ask, several, onAnswer } = props;
   const entries = Object.entries(ask.args);
+  // With several cards, a spoken answer names the card by its number.
+  const hint = !ask.voice ? t.sayItOff : several ? t.sayNumber(ask.number) : t.sayIt;
   return (
-    <section className="card" aria-label={t.confirmTitle}>
+    <section className="card" aria-label={`${t.confirmTitle} ${ask.number}`}>
       <span className="card-tab" aria-hidden="true">
-        {t.cardTab}
+        {t.cardTab} {ask.number}
       </span>
       <header className="card-head">
         <span>{t.confirmTitle}</span>
@@ -341,8 +351,8 @@ function ConfirmCard(props: { ask: Confirmation; voice: boolean; onAnswer: (id: 
           {t.reject}
         </button>
         <p className="muted">
-          {voice ? <WaveIcon /> : null}
-          {voice ? t.sayIt : t.sayItOff}
+          {ask.voice ? <WaveIcon /> : null}
+          {hint}
         </p>
       </div>
     </section>

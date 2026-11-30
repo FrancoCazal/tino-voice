@@ -6,16 +6,22 @@
 /** A write waiting for the person's yes or no. */
 export interface Confirmation {
   id: string;
+  /** Its number on screen, the lowest one no other waiting card has. A spoken
+   *  answer names it when several wait: "the first one, yes". */
+  number: number;
   /** What the write does, in one line. */
   summary: string;
   tool: string;
   args: Record<string, unknown>;
   /** The first characters of writegate's digest of tool, arguments and user. */
   digest: string;
+  /** A spoken answer counts for it. Otherwise only the buttons do. */
+  voice: boolean;
 }
 
 export type ServerEvent =
-  | { type: "status"; state: "connecting" | "ready" | "closed"; detail?: string }
+  /** `resuming`: the conversation moves to a new Live connection. */
+  | { type: "status"; state: "connecting" | "ready" | "resuming" | "closed"; detail?: string }
   | { type: "transcript"; who: "user" | "assistant"; text: string; final: boolean }
   | {
       type: "tool";

@@ -1,5 +1,6 @@
 const es = {
   connecting: "Conectando…",
+  resuming: "Reconectando…",
   ready: "Escuchando",
   muted: "Micrófono apagado",
   closed: "Sin conexión",
@@ -21,6 +22,7 @@ const es = {
   approve: "Hacerlo",
   reject: "No hacerlo",
   sayIt: "También podés decir «sí» o «no».",
+  sayNumber: (n: number) => `También podés decir «la ${n}, sí» o «la ${n}, no».`,
   sayItOff: "Respondé con los botones.",
   digest: "Huella",
   approvedVoice: "Confirmaste de palabra",
@@ -62,6 +64,7 @@ const es = {
 
 const en: typeof es = {
   connecting: "Connecting…",
+  resuming: "Reconnecting…",
   ready: "Listening",
   muted: "Microphone off",
   closed: "Disconnected",
@@ -83,6 +86,7 @@ const en: typeof es = {
   approve: "Do it",
   reject: "Don't",
   sayIt: "You can also say “yes” or “no”.",
+  sayNumber: (n: number) => `You can also say “number ${n}, yes” or “number ${n}, no”.`,
   sayItOff: "Answer with the buttons.",
   digest: "Digest",
   approvedVoice: "You said yes",

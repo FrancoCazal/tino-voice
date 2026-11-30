@@ -26,6 +26,9 @@ export const configSchema = z.object({
   port: z.number().int().min(0).max(65535).default(4320),
   /** Take a spoken yes or no as the answer to a write. Off: buttons only. */
   voiceConfirm: z.boolean().default(true),
+  /** Per tool, over `voiceConfirm`: { "vault_replace_raw": false }. A tool is
+   *  named as the model sees it ("tino__vault_replace_raw") or bare. */
+  voiceConfirmTools: z.record(z.string(), z.boolean()).default({}),
   /** Seconds a write waits for an answer. MCP requests time out at 60. */
   answerTimeoutSeconds: z.number().positive().max(58).default(55),
   maxResultChars: z.number().int().positive().default(12_000),

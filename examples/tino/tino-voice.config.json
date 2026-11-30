@@ -2,6 +2,7 @@
   "name": "Tino",
   "model": "gemini-3.8-live",
   "voiceConfirm": true,
+  "voiceConfirmTools": { "vault_replace_raw": false },
   "mcp": {
     "command": "writegate-mcp",
     "args": ["--config", "writegate.config.json"]

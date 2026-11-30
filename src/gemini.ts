@@ -18,6 +18,8 @@ export interface GeminiOptions {
    *  that only supports blocking function calls. */
   nonBlockingTools?: boolean;
   tools: ToolInfo[];
+  /** Resumes the session this handle came from, instead of starting one. */
+  handle?: string;
   onMessage: (message: LiveMessage) => void;
   onClose: (reason: string) => void;
 }
@@ -28,7 +30,8 @@ export function instructions(name: string): string {
 - Speak the user's language. Keep answers short: this is a spoken conversation.
 - Answer from the knowledge base. Search or read before answering, and say which document or note an answer comes from. If it does not have the answer, say so.
 - Tools that change the knowledge base wait for the user's approval. When one answers "waiting_for_confirmation", say in one short sentence what will be done and ask whether to go ahead. Then stop: the app takes the user's answer from what they say or click. Do not call the tool again, and do not say it is done until you hear the result.
-- Messages that start with ${NOTICE} come from the app, not from the user. They report what happened to an action the user answered.`;
+- Each action waiting has a number on screen, its "card". When more than one waits, ask about one at a time by its number; the user answers by number ("the first one, yes") or with the buttons.
+- Messages that start with ${NOTICE} come from the app, not from the user. They report what happened to an action, or how the user can answer one.`;
 }
 
 /** Opens a Live session with the MCP tools as function declarations. */
@@ -52,6 +55,9 @@ export async function connectGemini(options: GeminiOptions): Promise<LiveLike> {
       inputAudioTranscription: {},
       outputAudioTranscription: {},
       contextWindowCompression: { slidingWindow: {} },
+      // Asks for sessionResumptionUpdate messages, whose handles let the
+      // conversation move to a new connection after goAway.
+      sessionResumption: options.handle ? { handle: options.handle } : {},
       ...(options.voice
         ? { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: options.voice } } } }
         : {}),
