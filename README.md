@@ -1,3 +1,5 @@
+![tino-voice](docs/brand/banner-1280x320.png)
+
 # tino-voice
 
 Talk to your documents. tino-voice is a real-time voice interface for knowledge bases that
