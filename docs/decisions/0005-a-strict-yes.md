@@ -7,24 +7,27 @@ Accepted · November 2026
 
 ## Context
 
-People answer in many ways: "sí", "dale", "ok, guardalo", "no sé, esperá". A misread yes writes
-something the person did not want; a misread no costs a button press.
+People answer in many ways: "yes", "sure", "ok, save it", "not sure, wait", and in Spanish "sí",
+"dale", "no sé, esperá". A misread yes writes something the person did not want; a misread no
+costs a button press.
 
 ## Decision
 
 - `classifyReply` lowercases, removes accents and punctuation, and splits into words.
 - More than 8 words is conversation, not an answer.
-- A phrase of doubt ("no sé", "capaz", "tal vez", "maybe", "a ver") means neither.
-- Any word of refusal ("no", "cancelá", "esperá", "stop", "wait") means no, even next to a yes.
-- A word of assent ("sí", "dale", "confirmo", "ok", "listo", "yes", "sure"), or "de una", means
-  yes.
+- A phrase of doubt ("maybe", "not sure", and in Spanish "no sé", "tal vez", "capaz", "a ver")
+  means neither.
+- Any word of refusal ("no", "stop", "wait", "cancel", and in Spanish "cancelá", "esperá") means
+  no, even next to a yes.
+- A word of assent ("yes", "sure", "ok", "approve", and in Spanish "sí", "dale", "confirmo",
+  "listo"), or "de una", means yes.
 - Anything else is neither, and the write keeps waiting.
 
 ## Alternatives considered
 
 - **Ask the model whether the person agreed.** The model would decide again, through another
   door.
-- **A looser match.** "Sí, pero esperá" would approve.
+- **A looser match.** "Yes, but wait" would approve.
 
 ## Consequences
 

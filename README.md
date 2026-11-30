@@ -47,8 +47,9 @@ The model cannot approve anything. It has no function for it, and a yes counts o
 - it is in the transcript of **your microphone**, not in what the model says or in text typed
   into the page;
 - it was said **after the question**: "save this, yes" in the request is not an answer;
-- it is a short, plain yes. "Sí", "dale", "confirmo" or "ok" approve; anything with a "no",
-  "esperá" or "no sé" in it does not. Unclear speech leaves the write waiting;
+- it is a short, plain yes. "Yes", "sure" or "ok" approve, and so do Spanish ones such as "sí"
+  or "dale"; anything with a "no", "wait" or "not sure" in it does not. Unclear speech leaves
+  the write waiting;
 - **exactly one** write is waiting. With two, only the buttons answer.
 
 A server that asks its own questions gets the same treatment: tino-voice fills the one yes-or-no

@@ -78,6 +78,6 @@ export function parseAskedWrite(message: string): AskedWrite {
       // Not writegate's format: keep the summary only.
     }
   }
-  const summary = (body.split("\n")[0] ?? "").trim() || "Una acción";
+  const summary = (body.split("\n")[0] ?? "").trim() || "An action";
   return { summary, args, digest, retry };
 }

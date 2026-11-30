@@ -56,7 +56,8 @@ npm start
 ```
 
 Open that address, allow the microphone, and talk. Ask it to save something: a card appears,
-the model asks out loud, and "sí" or "dale" saves it. The buttons on the card work too.
+the model asks out loud, and "yes" (or "sí" in Spanish) saves it. The buttons on the card work
+too.
 
 ## With WhisperDocs
 
@@ -115,7 +116,7 @@ SMOKE_AS=whisperdocs LOCALE=en-US npm run smoke
 | The page loads but never connects | It was opened at an address other than `127.0.0.1` or `localhost` with this port | Open `http://127.0.0.1:4320` on the same computer |
 | `Another page took over.` | A newer tab connected | Use the newest tab; one conversation runs at a time |
 | A save runs without a card | The tool is marked `read` in `writegate.config.json` | Remove it from the reads |
-| Your yes does nothing | Said in the same sentence as the request, more than eight words, with a doubt in it, or two writes waiting | Say just "sí" after the question, or use the buttons |
+| Your yes does nothing | Said in the same sentence as the request, more than eight words, with a doubt in it, or two writes waiting | Say just "yes" after the question, or use the buttons |
 | A write was declined by itself | Nobody answered in 55 seconds, the model cancelled the call, or the page closed | Ask again: it is a new proposal |
 | The model says a save is done before the card is answered | It ignored its instructions | The card is what counts: nothing runs before your answer |
 | The model's own voice seems to answer | The speakers feed the microphone | Headphones; or `voiceConfirm: false` |

@@ -9,7 +9,8 @@ approvals, with a stand-in for Gemini. The real model comes first.
 - **A conversation with the real Gemini Live.** The stand-in sends the messages the Live API
   documents. With a key: latency from the end of a sentence to the first audio, whether the
   model asks the question in one sentence and waits as instructed, how it handles `[app]`
-  messages, and how often recognition gets "sí" and "dale" right with and without headphones.
+  messages, and how often recognition gets a short "yes" right, and "sí" or "dale" in Spanish,
+  with and without headphones.
 - **Firefox and Safari.** Only Chromium runs the smoke test.
 
 ## 0.3: longer conversations

@@ -2,7 +2,8 @@
 // server, writegate and a notes server. Needs Playwright with Chromium.
 //
 //   npx tsx scripts/smoke.ts [screenshot-dir]
-//   SMOKE_AS=whisperdocs LOCALE=en-US npx tsx scripts/smoke.ts [screenshot-dir]
+//   SMOKE_AS=whisperdocs npx tsx scripts/smoke.ts [screenshot-dir]
+//   LOCALE=es-AR npx tsx scripts/smoke.ts [screenshot-dir]    the page in Spanish
 
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -14,6 +15,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright") as typeof import("playwright");
 const shots = process.argv[2];
 const docs = process.env.SMOKE_AS === "whisperdocs";
+const locale = process.env.LOCALE ?? "en-US";
 
 const { tools, notes } = await toolsBehindWritegate({ kind: docs ? "docs" : "tino" });
 const live = new FakeLive();
@@ -32,7 +34,7 @@ const running = await startServer({
 const browser = await chromium.launch({
   args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"],
 });
-const page = await browser.newPage({ viewport: { width: 1280, height: 820 }, deviceScaleFactor: 2, locale: process.env.LOCALE ?? "es-AR" });
+const page = await browser.newPage({ viewport: { width: 1280, height: 820 }, deviceScaleFactor: 2, locale });
 const errors: string[] = [];
 page.on("pageerror", (error) => errors.push(error.message));
 page.on("console", (message) => {
@@ -69,15 +71,15 @@ const script = docs
       },
     }
   : {
-      said: "Guardá esto que aprendí hoy sobre RAG",
-      reply: "Dale. Lo guardo como fuente en tu bóveda.",
-      question: "¿Lo guardo con el título «RAG vs fine-tuning»?",
+      said: "Save what I learned today about RAG",
+      reply: "Sure. I'll save it as a source in your vault.",
+      question: "Should I save it with the title “RAG vs fine-tuning”?",
       call: {
         id: "c1",
         name: "tino__save_info",
         args: {
           title: "RAG vs fine-tuning",
-          content: "RAG trae contexto en tiempo de consulta; fine-tuning cambia los pesos. Para datos que cambian seguido, RAG.",
+          content: "RAG brings in context at query time; fine-tuning changes the weights. For data that changes often, RAG.",
         },
       },
     };
@@ -102,7 +104,7 @@ console.log(`saved: ${JSON.stringify(notes)}`);
 await page.waitForTimeout(300);
 if (shots) await page.screenshot({ path: `${shots}/done.png` });
 
-const mobile = await browser.newPage({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, locale: "es-AR" });
+const mobile = await browser.newPage({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, locale });
 await mobile.goto(running.url);
 if (shots) await mobile.screenshot({ path: `${shots}/mobile.png` });
 
