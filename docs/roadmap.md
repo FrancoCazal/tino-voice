@@ -11,7 +11,6 @@ approvals, with a stand-in for Gemini. The real model comes first.
   model asks the question in one sentence and waits as instructed, how it handles `[app]`
   messages, and how often recognition gets "sí" and "dale" right with and without headphones.
 - **Firefox and Safari.** Only Chromium runs the smoke test.
-- **A published repository.** It is not on GitHub yet; the README's links assume it will be.
 
 ## 0.3: longer conversations
 

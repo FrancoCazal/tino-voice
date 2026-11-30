@@ -5,7 +5,7 @@ speak MCP: you speak, Gemini Live answers out loud, and it reads the knowledge b
 MCP tools. When it wants to change something, it asks first, and the write runs only after you
 say yes, or click.
 
-It was built for [TINO](https://github.com/FrancoCazal/SecondBrain), my second brain, and runs
+It was built for TINO, my second brain (a private MCP server), and runs
 [WhisperDocs](https://github.com/FrancoCazal/WhisperDocs), my RAG engine, with a different
 configuration and no code of its own.
 

@@ -9,9 +9,8 @@ something goes wrong.
 - A Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey), for a model that
   speaks the Live API.
 - Chrome or Edge, a microphone, and headphones if you have them.
-- The knowledge base: for TINO, [uv](https://docs.astral.sh/uv/) and a clone of
-  [SecondBrain](https://github.com/FrancoCazal/SecondBrain); for WhisperDocs, Docker and its
-  stack.
+- The knowledge base: for TINO, [uv](https://docs.astral.sh/uv/) and a local copy of TINO,
+  whose repository is private; for WhisperDocs, Docker and its stack.
 
 ## 2. Build
 
