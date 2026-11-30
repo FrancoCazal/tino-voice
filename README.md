@@ -15,10 +15,10 @@ configuration and no code of its own.
 
 TypeScript, Node 22 or later, React on the page.
 
-> **Status: 0.2.** Everything but the model is tested: the page, the audio, the server, the MCP
-> side and the approvals, with a stand-in for Gemini, and the connection to the real TINO and
-> WhisperDocs servers. A conversation with the real Gemini Live needs your API key: see
-> [What is not tested](#what-is-not-tested).
+> **Status: 0.3.** Everything but the model is tested: the page, the audio, the server, the MCP
+> side, the approvals and session resumption, with a stand-in for Gemini, and the connection to
+> the real TINO and WhisperDocs servers. A conversation with the real Gemini Live needs your API
+> key: see [What is not tested](#what-is-not-tested).
 
 ## How it works
 
@@ -41,6 +41,9 @@ browser ──WebSocket──▶ tino-voice (Node) ──Live API──▶ Gemin
   tino-voice answers Gemini at once that the write is waiting, shows the card above, and keeps
   the MCP request open until you answer. When you say yes, writegate runs the write once, with
   the arguments on the card, and its result reaches Gemini as a message from the app.
+- **Longer conversations.** The Live API ends a connection after about ten minutes and says so
+  first, with `goAway`. tino-voice opens a new connection that resumes the session from its last
+  handle and carries on there; the cards waiting stay on screen.
 
 ## Who approves
 
@@ -52,14 +55,18 @@ The model cannot approve anything. It has no function for it, and a yes counts o
 - it is a short, plain yes. "Yes", "sure" or "ok" approve, and so do Spanish ones such as "sí"
   or "dale"; anything with a "no", "wait" or "not sure" in it does not. Unclear speech leaves
   the write waiting;
-- **exactly one** write is waiting. With two, only the buttons answer.
+- it answers **one** write. With one waiting, a plain yes does. With several, each card has a
+  number, and the reply names one: "the first one, yes", or "la segunda, sí" in Spanish. A reply
+  that names no card, or two, answers nothing.
 
 A server that asks its own questions gets the same treatment: tino-voice fills the one yes-or-no
 field of its form, whatever it is called (writegate's `approve`, WhisperDocs' `confirm`). A form
 that asks for anything else is declined without being shown.
 
 A write nobody answers in 55 seconds is declined. So is one the model cancels, or one still
-waiting when the page closes. With `"voiceConfirm": false`, only the buttons approve.
+waiting when the page closes. With `"voiceConfirm": false`, only the buttons approve, and
+`voiceConfirmTools` sets it per tool: saves can be approved by voice while a replace takes the
+button.
 
 The page's socket accepts connections from its own origin only, so another site open in the same
 browser cannot talk to your tools or answer for you.
@@ -128,6 +135,7 @@ writegate takes several servers at once, so one `writegate.config.json` with bot
 | `voice` | the model's | A prebuilt voice name, such as `Puck`. |
 | `instructions` | | Added to the built-in instructions: who you are, how to speak. |
 | `voiceConfirm` | `true` | Take a spoken yes or no as the answer to a write. |
+| `voiceConfirmTools` | | Per tool, over `voiceConfirm`: `{ "vault_replace_raw": false }` takes only the buttons for that tool. The full name (`tino__vault_replace_raw`) or the bare one. |
 | `answerTimeoutSeconds` | `55` | How long a write waits. MCP requests time out at 60. |
 | `nonBlockingTools` | `true` | Let the model keep talking while a tool runs. Turn it off for a model that only supports blocking function calls. |
 | `maxResultChars` | `12000` | Longer tool results are cut before they reach the model. |
@@ -147,13 +155,20 @@ SMOKE_AS=whisperdocs LOCALE=en-US npm run smoke
 
 The session and server tests run writegate's real proxy in memory, in front of a small notes
 server, with a recording stand-in for Gemini. They cover reads, a spoken yes and no, a yes said
-before the question, the model's own words and typed text not counting as an answer, two writes
-waiting, a refusal before anyone is asked, cancellation, timeouts, audio both ways, the origin
-check, and a newer page taking over. Another set runs a server that asks its own questions with a
-`confirm` field, as WhisperDocs does.
+before the question, the model's own words and typed text not counting as an answer, several
+writes waiting and a reply that names one, a tool that takes the buttons, a refusal before anyone
+is asked, cancellation, timeouts, audio both ways, the origin check, and a newer page taking
+over. Another set runs a server that asks its own questions with a `confirm` field, as WhisperDocs
+does.
 
-By hand, against the real servers on a Linux machine: through the bundled writegate, TINO listed
-its 12 tools, answered a read, saved an approved source and refused a declined one;
+The stand-in also plays the Live API's side of session resumption: `sessionResumptionUpdate`
+with a handle or without one, `goAway`, and a connection that ends. The tests move a
+conversation to a new connection with a write waiting, wait for a moment the session can be
+resumed from, resume after the connection ended first, and end the conversation when there is
+no handle or the new connection fails.
+
+In 0.2, by hand, against the real servers on a Linux machine: through the bundled writegate, TINO
+listed its 12 tools, answered a read, saved an approved source and refused a declined one;
 WhisperDocs listed the 5 tools the example leaves visible, and their schemas converted for
 Gemini.
 
@@ -163,12 +178,15 @@ audio reaches the model in 40 ms chunks, plays a reply, and approves a save from
 ## What is not tested
 
 - **The real Gemini Live.** The stand-in sends the messages the Live API documents; the model's
-  actual behavior, voice and latency need a key. The Live API's limits on session length
-  apply: context compression is on, and session resumption is not implemented.
+  actual behavior, voice and latency need a key. So does session resumption: when Gemini sends
+  handles, how long after `goAway` the connection ends, and how a resumed session continues.
 - **Firefox and Safari.** Only Chromium runs the smoke test.
+- **The smoke test on 0.3.** It needs Playwright, which was not installed where 0.3 was built.
+  The numbered cards and the reconnecting status were looked at by hand in a Chromium-based
+  browser, against the stand-in.
 - **A spoken yes is still speech recognition.** It is the transcript of your microphone, which
-  the model cannot write to, but recognition can mishear. For writes you cannot undo, turn
-  `voiceConfirm` off.
+  the model cannot write to, but recognition can mishear. For writes you cannot undo, set the
+  tool to `false` in `voiceConfirmTools`, or turn `voiceConfirm` off.
 
 ## Documentation
 
@@ -176,8 +194,8 @@ audio reaches the model in 40 ms chunks, plays a reply, and approves a save from
   approves, timeouts, and what the page and the server say to each other, with diagrams.
 - [Setup](docs/setup.md): TINO, WhisperDocs, both at once, the settings worth changing, and what
   to do when something goes wrong.
-- [Decisions](docs/decisions/README.md): nine notes, from why the Live session lives in the
-  server to why a yes must be short and plain.
+- [Decisions](docs/decisions/README.md): twelve notes, from why the Live session lives in the
+  server to how a spoken reply names one card among several.
 - [Roadmap](docs/roadmap.md).
 
 ## License

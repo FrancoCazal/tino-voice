@@ -33,7 +33,8 @@ in `writegate.config.json`:
 ```
 
 That file marks TINO's eight reads; its other four tools, the ones that save or change notes,
-wait for your yes.
+wait for your yes. `tino-voice.config.json` takes only the buttons for `vault_replace_raw`,
+which replaces a source: `"voiceConfirmTools": { "vault_replace_raw": false }`.
 
 Put the key in `.env`, next to `package.json`:
 
@@ -57,7 +58,11 @@ npm start
 
 Open that address, allow the microphone, and talk. Ask it to save something: a card appears,
 the model asks out loud, and "yes" (or "sí" in Spanish) saves it. The buttons on the card work
-too.
+too. With two cards waiting, say which: "the first one, yes", or "la segunda, sí" in Spanish.
+
+The Live API ends a connection after about ten minutes. When it does, the status reads
+"Reconnecting…" for a moment while tino-voice resumes the conversation on a new connection.
+Cards waiting stay where they are.
 
 ## With WhisperDocs
 
@@ -87,7 +92,8 @@ In `tino-voice.config.json`:
 | `voice` | A prebuilt voice, such as `Puck`, instead of the model's default |
 | `name` | What the assistant is called, on the page and to the model |
 | `instructions` | Who you are, how it should speak, which tool to prefer |
-| `voiceConfirm: false` | Only the buttons approve; for knowledge bases with writes you cannot undo |
+| `voiceConfirmTools` | Per tool: `{ "vault_replace_raw": false }` for a write you cannot undo, while saves still take a spoken yes |
+| `voiceConfirm: false` | Only the buttons approve, for every tool not listed in `voiceConfirmTools` |
 | `nonBlockingTools: false` | For a model that only supports blocking function calls |
 | `port` | When 4320 is taken |
 
@@ -116,7 +122,10 @@ SMOKE_AS=whisperdocs LOCALE=en-US npm run smoke
 | The page loads but never connects | It was opened at an address other than `127.0.0.1` or `localhost` with this port | Open `http://127.0.0.1:4320` on the same computer |
 | `Another page took over.` | A newer tab connected | Use the newest tab; one conversation runs at a time |
 | A save runs without a card | The tool is marked `read` in `writegate.config.json` | Remove it from the reads |
-| Your yes does nothing | Said in the same sentence as the request, more than eight words, with a doubt in it, or two writes waiting | Say just "yes" after the question, or use the buttons |
+| Your yes does nothing | Said in the same sentence as the request, more than eight words, with a doubt in it, or several writes waiting and no card named | Say just "yes" after the question, or "the first one, yes"; or use the buttons |
+| The card says "Answer with the buttons" | Its tool is `false` in `voiceConfirmTools`, or `voiceConfirm` is off | Click; or change the setting |
+| "Reconnecting…" for a moment | The Live API ends each connection after about ten minutes; tino-voice resumes on a new one | Nothing: the conversation and its cards carry on |
+| `Could not resume the session: ...` | The new connection did not open before the old one ended | Start again; the writes that waited were declined |
 | A write was declined by itself | Nobody answered in 55 seconds, the model cancelled the call, or the page closed | Ask again: it is a new proposal |
 | The model says a save is done before the card is answered | It ignored its instructions | The card is what counts: nothing runs before your answer |
 | The model's own voice seems to answer | The speakers feed the microphone | Headphones; or `voiceConfirm: false` |
